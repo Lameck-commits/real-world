@@ -1,38 +1,53 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { musicProjects, filmScripts, type MusicProject, type InsertMusicProject, type FilmScript, type InsertFilmScript } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Music
+  getMusicProjects(): Promise<MusicProject[]>;
+  getMusicProject(id: number): Promise<MusicProject | undefined>;
+  createMusicProject(project: InsertMusicProject): Promise<MusicProject>;
+  updateMusicProject(id: number, updates: Partial<MusicProject>): Promise<MusicProject | undefined>;
+  
+  // Film
+  getFilmScripts(): Promise<FilmScript[]>;
+  getFilmScript(id: number): Promise<FilmScript | undefined>;
+  createFilmScript(script: InsertFilmScript): Promise<FilmScript>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getMusicProjects(): Promise<MusicProject[]> {
+    return await db.select().from(musicProjects);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getMusicProject(id: number): Promise<MusicProject | undefined> {
+    const [project] = await db.select().from(musicProjects).where(eq(musicProjects.id, id));
+    return project;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createMusicProject(project: InsertMusicProject): Promise<MusicProject> {
+    const [created] = await db.insert(musicProjects).values(project).returning();
+    return created;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateMusicProject(id: number, updates: Partial<MusicProject>): Promise<MusicProject | undefined> {
+    const [updated] = await db.update(musicProjects).set(updates).where(eq(musicProjects.id, id)).returning();
+    return updated;
+  }
+
+  async getFilmScripts(): Promise<FilmScript[]> {
+    return await db.select().from(filmScripts);
+  }
+
+  async getFilmScript(id: number): Promise<FilmScript | undefined> {
+    const [script] = await db.select().from(filmScripts).where(eq(filmScripts.id, id));
+    return script;
+  }
+
+  async createFilmScript(script: InsertFilmScript): Promise<FilmScript> {
+    const [created] = await db.insert(filmScripts).values(script).returning();
+    return created;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
