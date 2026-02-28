@@ -1,0 +1,45 @@
+Wempsy AI, is a multi-mode creative AI platform designed to assist users in generating content across three distinct domains: general text, music, and film. It features a React frontend and a FastAPI backend integrated with Google Gemini AI for generative tasks and audio processing libraries for music production.
+
+Key Features and Structure:
+1. Modes of Operation:
+General Mode:
+Allows users to input arbitrary text prompts and receive AI-generated responses, suitable for general-purpose conversational or creative text generation.
+
+Music Mode:
+The core music production workflow includes:
+
+Project Management: Users create or continue projects identified by unique IDs.
+Beat Generation: Users provide a genre description or upload vocal audio; the backend analyzes inputs and generates beats using AI-guided instructions and pre-existing drum loops.
+Vocal Input: Users can upload vocal recordings or record live vocals over generated beats.
+Automatic Production: After vocal input, the backend applies audio effects (reverb, delay, echo, stereo widening) and mixes vocals with beats to produce a final song ready for playback or download.
+Audio Playback: The frontend supports playback of generated beats and final mixed songs.
+Film Mode:
+Users submit film ideas, and the AI generates short scripts and shot lists, facilitating creative film planning.
+
+2. Frontend Highlights:
+Built with React and TypeScript, featuring a clean UI with mode selection tabs.
+Responsive controls aligned to the right side for inputs and action buttons.
+Audio recording and playback capabilities integrated with Web Audio API and MediaRecorder.
+Real-time notifications and error handling for user feedback.
+3. Backend Highlights:
+FastAPI server with CORS enabled for frontend communication.
+Uses Google Gemini API for AI text generation and music prompt interpretation.
+Audio processing with pydub and librosa for effects, tempo analysis, and mixing.
+Project-based file management storing beats, vocals, and final mixes in isolated directories.
+Endpoints for general text generation, film script creation, beat generation, vocal upload, and final song production.
+Robust error handling and metadata management for projects.
+4. Workflow Summary:
+User selects mode (General, Music, Film).
+
+In Music Mode:
+
+User inputs genre and generates a beat or uploads vocals.
+User can record vocals live over the beat (genre required).
+Upon vocal upload or recording completion, backend automatically generates beats (if needed), applies effects, mixes tracks, and returns the final song.
+User can play or download beats and final mixes.
+In Film Mode:
+
+User submits film idea and receives AI-generated script and shot list.
+In General Mode:
+
+User submits text prompt and receives AI-generated text response.
