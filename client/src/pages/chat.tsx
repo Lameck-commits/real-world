@@ -39,12 +39,100 @@ export default function ChatPage() {
     setInput("");
   };
 
+  const SessionsFooter = (
+    <div className="glass-panel border border-white/5 rounded-xl flex flex-col overflow-hidden lg:hidden mb-4">
+      <div className="p-3 border-b border-white/5 flex items-center justify-between bg-white/5">
+        <h2 className="font-display font-semibold text-sm">Sessions</h2>
+        <button 
+          onClick={handleCreate}
+          disabled={createConvMutation.isPending}
+          className="p-1.5 rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      
+      <div className="max-h-48 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden">
+        {loadingLists ? (
+          <div className="flex justify-center p-2"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
+        ) : conversations?.map(conv => (
+          <div 
+            key={conv.id}
+            onClick={() => setActiveId(conv.id)}
+            className={`
+              flex items-center justify-between p-2 rounded-md cursor-pointer transition-all group
+              ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
+            `}
+          >
+            <div className="truncate flex-1">
+              <p className="text-xs font-medium truncate text-foreground">{conv.title}</p>
+            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteConvMutation.mutate(conv.id);
+                if (activeId === conv.id) setActiveId(null);
+              }}
+              className="p-1 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 rounded transition-all"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const SidebarSessions = (
+    <div className="flex flex-col h-full">
+      <div className="p-3 border-b border-white/5 flex items-center justify-between">
+        <h2 className="font-display font-semibold text-sm">Sessions</h2>
+        <button 
+          onClick={handleCreate}
+          disabled={createConvMutation.isPending}
+          className="p-1.5 rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden min-h-[100px] max-h-[300px]">
+        {loadingLists ? (
+          <div className="flex justify-center p-2"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
+        ) : conversations?.map(conv => (
+          <div 
+            key={conv.id}
+            onClick={() => setActiveId(conv.id)}
+            className={`
+              flex items-center justify-between p-2 rounded-md cursor-pointer transition-all group
+              ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
+            `}
+          >
+            <div className="truncate flex-1">
+              <p className="text-xs font-medium truncate text-foreground">{conv.title}</p>
+            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteConvMutation.mutate(conv.id);
+                if (activeId === conv.id) setActiveId(null);
+              }}
+              className="p-1 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 rounded transition-all"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <SidebarLayout>
+    <SidebarLayout footerSlot={SidebarSessions}>
       <div className="flex h-full w-full">
         
-        {/* Conversations List Pane */}
-        <div className="w-64 glass-panel border-r border-white/5 flex flex-col relative z-10 hidden lg:flex">
+        {/* Conversations List Pane - Hidden on mobile/sidebar layout now handles it */}
+        <div className="w-64 glass-panel border-r border-white/5 flex flex-col relative z-10 hidden xl:flex">
           <div className="p-4 border-b border-white/5 flex items-center justify-between">
             <h2 className="font-display font-semibold text-lg">Sessions</h2>
             <button 
@@ -64,7 +152,7 @@ export default function ChatPage() {
                 key={conv.id}
                 onClick={() => setActiveId(conv.id)}
                 className={`
-                  flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all
+                  flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all group
                   ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
                 `}
               >

@@ -6,13 +6,10 @@ import { ReactNode } from "react";
 const navItems = [
   { id: "chat", icon: MessageSquare, label: "General AI", path: "/chat", color: "text-primary" },
   { id: "film", icon: Film, label: "Film Studio", path: "/film", color: "text-secondary" },
-];
-
-const bottomNavItems = [
   { id: "music", icon: Music, label: "Music Lab", path: "/music", color: "text-accent" },
 ];
 
-export function SidebarLayout({ children }: { children: ReactNode }) {
+export function SidebarLayout({ children, footerSlot }: { children: ReactNode, footerSlot?: ReactNode }) {
   const [location] = useLocation();
 
   return (
@@ -60,41 +57,13 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <nav className="w-full px-3 flex flex-col gap-2 mb-4">
-          {bottomNavItems.map((item) => {
-            const isActive = location.startsWith(item.path);
-            const Icon = item.icon;
-            
-            return (
-              <Link key={item.id} href={item.path} className="w-full">
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className={`
-                    relative w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer
-                    transition-all duration-300 group overflow-hidden
-                    ${isActive ? 'bg-white/5' : 'hover:bg-white/5'}
-                  `}
-                >
-                  {isActive && (
-                    <motion.div 
-                      layoutId="active-nav-bg"
-                      className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent border-l-2 border-primary"
-                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    />
-                  )}
-                  
-                  <Icon className={`w-5 h-5 relative z-10 ${isActive ? item.color : 'text-muted-foreground group-hover:text-foreground transition-colors'}`} />
-                  <span className={`hidden md:block font-medium relative z-10 ${isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}>
-                    {item.label}
-                  </span>
-                </motion.div>
-              </Link>
-            );
-          })}
-        </nav>
+        {footerSlot && (
+          <div className="w-full px-3 mb-4">
+            {footerSlot}
+          </div>
+        )}
         
-        <div className="p-4">
+        <div className="p-4 mt-auto">
           <div className="hidden md:block text-xs text-muted-foreground/50 text-center font-display uppercase tracking-widest">
             System v2.4.0
           </div>
