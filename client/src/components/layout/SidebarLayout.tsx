@@ -17,9 +17,7 @@ export function SidebarLayout({ children }: { children: ReactNode }) {
       {/* Sidebar */}
       <aside className="w-20 md:w-64 glass-panel border-r border-white/5 flex flex-col items-center md:items-stretch py-6 z-10 relative">
         <div className="px-4 mb-10 flex items-center justify-center md:justify-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-secondary flex items-center justify-center shadow-lg shadow-primary/20">
-            <Sparkles className="w-5 h-5 text-white" />
-          </div>
+          <img src="/logo.png" alt="Wempsy AI" className="w-10 h-10 rounded-xl shadow-lg shadow-primary/20 object-cover" />
           <h1 className="hidden md:block text-2xl font-display font-bold text-glow text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
             WEMPSY
           </h1>
