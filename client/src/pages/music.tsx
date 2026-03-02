@@ -58,7 +58,7 @@ export default function MusicPage() {
     
     return (
       <div className={`flex flex-col items-center gap-2 ${isActive ? 'opacity-100' : 'opacity-40 grayscale'}`}>
-        <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${isActive ? 'border-accent bg-accent/20 text-accent shadow-[0_0_15px_hsla(var(--accent)/0.5)]' : 'border-white/20 bg-white/5'}`}>
+        <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${isActive ? 'border-blue-400 bg-blue-400/20 text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.5)]' : 'border-white/20 bg-white/5'}`}>
           {step === 1 && <Music className="w-4 h-4" />}
           {step === 2 && <Mic className="w-4 h-4" />}
           {step === 3 && <Settings2 className="w-4 h-4" />}
@@ -75,10 +75,10 @@ export default function MusicPage() {
         {/* Projects List Pane */}
         <div className="w-64 glass-panel border-r border-white/5 flex flex-col relative z-10 hidden lg:flex">
           <div className="p-4 border-b border-white/5 flex items-center justify-between">
-            <h2 className="font-display font-semibold text-lg text-accent">Tracks</h2>
+            <h2 className="font-display font-semibold text-lg text-blue-400">Tracks</h2>
             <button 
               onClick={() => { setIsCreating(true); setActiveId(null); }}
-              className="p-2 rounded-lg bg-accent/10 text-accent hover:bg-accent/20 transition-colors"
+              className="p-2 rounded-lg bg-blue-400/10 text-blue-400 hover:bg-blue-400/20 transition-colors"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -86,14 +86,14 @@ export default function MusicPage() {
           
           <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-hidden">
             {loadingList ? (
-              <div className="flex justify-center p-4"><Loader2 className="w-5 h-5 animate-spin text-accent" /></div>
+              <div className="flex justify-center p-4"><Loader2 className="w-5 h-5 animate-spin text-blue-400" /></div>
             ) : projects?.map(project => (
               <div 
                 key={project.id}
                 onClick={() => { setActiveId(project.id); setIsCreating(false); }}
                 className={`
                   flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all
-                  ${activeId === project.id && !isCreating ? 'bg-accent/10 border border-accent/20' : 'hover:bg-white/5 border border-transparent'}
+                  ${activeId === project.id && !isCreating ? 'bg-blue-400/10 border border-blue-400/20' : 'hover:bg-white/5 border border-transparent'}
                 `}
               >
                 <Disc3 className={`w-4 h-4 shrink-0 ${getStatusColor(project.status)}`} />
@@ -114,12 +114,12 @@ export default function MusicPage() {
               animate={{ opacity: 1, scale: 1 }}
               className="flex-1 flex items-center justify-center p-6"
             >
-              <div className="w-full max-w-md glass-panel rounded-2xl p-8 relative overflow-hidden neon-border hover:border-accent/70 hover:shadow-[0_0_30px_rgba(255,0,128,0.2)]">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-accent to-pink-500" />
+              <div className="w-full max-w-md glass-panel rounded-2xl p-8 relative overflow-hidden neon-border hover:border-blue-400/70 hover:shadow-[0_0_30px_rgba(59,130,246,0.2)]">
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 to-cyan-500" />
                 
                 <div className="flex items-center gap-4 mb-8">
-                  <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center">
-                    <Music className="w-6 h-6 text-accent" />
+                  <div className="w-12 h-12 rounded-xl bg-blue-400/20 flex items-center justify-center">
+                    <Music className="w-6 h-6 text-blue-400" />
                   </div>
                   <div>
                     <h2 className="text-2xl font-display font-bold">New Track</h2>
@@ -135,7 +135,7 @@ export default function MusicPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Neon Nights"
-                      className="w-full bg-card/50 border border-white/10 rounded-xl px-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/50 transition-all"
+                      className="w-full bg-card/50 border border-white/10 rounded-xl px-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-blue-400/50 focus:ring-1 focus:ring-blue-400/50 transition-all"
                     />
                   </div>
                   <div>
@@ -145,14 +145,14 @@ export default function MusicPage() {
                       value={genre}
                       onChange={(e) => setGenre(e.target.value)}
                       placeholder="Synthwave, 120bpm"
-                      className="w-full bg-card/50 border border-white/10 rounded-xl px-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/50 transition-all"
+                      className="w-full bg-card/50 border border-white/10 rounded-xl px-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-blue-400/50 focus:ring-1 focus:ring-blue-400/50 transition-all"
                     />
                   </div>
                   
                   <button
                     type="submit"
                     disabled={!name.trim() || !genre.trim() || createProjectMutation.isPending}
-                    className="w-full py-4 mt-4 rounded-xl font-display font-bold tracking-widest uppercase bg-gradient-to-r from-accent to-pink-500 text-white shadow-[0_0_20px_hsla(var(--accent)/0.3)] hover:shadow-[0_0_30px_hsla(var(--accent)/0.5)] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-4 mt-4 rounded-xl font-display font-bold tracking-widest uppercase bg-gradient-to-r from-blue-400 to-cyan-500 text-white shadow-[0_0_20px_hsla(200,100%,50%,0.3)] hover:shadow-[0_0_30px_hsla(200,100%,50%,0.5)] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {createProjectMutation.isPending ? (
                       <><Loader2 className="w-5 h-5 animate-spin" /> Generating...</>
@@ -175,10 +175,10 @@ export default function MusicPage() {
                   {/* Header */}
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-white/10">
                     <div>
-                      <div className="inline-block px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-display tracking-widest uppercase mb-4 text-accent">
+                      <div className="inline-block px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-display tracking-widest uppercase mb-4 text-blue-400">
                         {activeProject.genre}
                       </div>
-                      <h1 className="text-4xl md:text-5xl font-display font-bold text-glow text-transparent bg-clip-text bg-gradient-to-r from-accent to-white">
+                      <h1 className="text-4xl md:text-5xl font-display font-bold text-glow text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-white">
                         {activeProject.name}
                       </h1>
                     </div>
@@ -195,8 +195,8 @@ export default function MusicPage() {
 
                   {/* Step 1: Base Beat */}
                   {activeProject.beatUrl && (
-                    <div className="glass-panel p-6 rounded-2xl border-l-4 border-l-accent">
-                      <h3 className="font-display tracking-widest uppercase text-sm mb-4 text-accent flex items-center gap-2">
+                    <div className="glass-panel p-6 rounded-2xl border-l-4 border-l-blue-400">
+                      <h3 className="font-display tracking-widest uppercase text-sm mb-4 text-blue-400 flex items-center gap-2">
                         <Music className="w-4 h-4" /> AI Base Beat
                       </h3>
                       <audio controls src={activeProject.beatUrl} className="w-full custom-audio" />
