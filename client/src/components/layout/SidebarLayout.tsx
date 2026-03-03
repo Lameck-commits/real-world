@@ -11,85 +11,91 @@ const navItems = [
 
 export function SidebarLayout({ children, footerSlot }: { children: ReactNode, footerSlot?: ReactNode }) {
   const [location] = useLocation();
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(true);
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden selection:bg-primary/20">
-      {/* Sidebar */}
-      <motion.aside 
-        initial={false}
-        animate={{ width: isCollapsed ? 80 : 256 }}
-        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-        className="glass-panel border-r border-white/5 flex flex-col items-center md:items-stretch py-6 z-10 relative overflow-hidden"
+      {/* Persistent Toggle Button */}
+      <button 
+        onClick={() => setIsCollapsed(!isCollapsed)}
+        className="fixed top-6 left-4 z-50 hover:opacity-80 transition-opacity"
       >
-        <div className={`px-4 mb-10 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} gap-3`}>
-          <button 
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+        <img src="/logo.png" alt="Wempsy AI" className="w-10 h-10 rounded-xl shadow-lg shadow-primary/20 object-cover" />
+      </button>
+
+      {/* Sidebar */}
+      <AnimatePresence>
+        {!isCollapsed && (
+          <motion.aside 
+            initial={{ x: -256 }}
+            animate={{ x: 0 }}
+            exit={{ x: -256 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className="fixed inset-y-0 left-0 w-64 glass-panel border-r border-white/5 flex flex-col items-stretch py-6 z-40 relative overflow-hidden"
           >
-            <img src="/logo.png" alt="Wempsy AI" className="w-10 h-10 rounded-xl shadow-lg shadow-primary/20 object-cover shrink-0" />
-            {!isCollapsed && (
-              <h1 className="hidden md:block text-2xl font-display font-bold text-glow text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary truncate">
-                WEMPSY
-              </h1>
+            <div className="px-4 mb-10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10" /> {/* Spacer for the persistent icon */}
+                <h1 className="text-2xl font-display font-bold text-glow text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary truncate">
+                  WEMPSY
+                </h1>
+              </div>
+              <button 
+                onClick={() => setIsCollapsed(true)}
+                className="p-2 hover:bg-white/5 rounded-lg transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5 text-muted-foreground" />
+              </button>
+            </div>
+
+            <nav className="flex-1 w-full px-3 flex flex-col gap-2">
+              {navItems.map((item) => {
+                const isActive = location.startsWith(item.path);
+                const Icon = item.icon;
+                
+                return (
+                  <Link key={item.id} href={item.path} className="w-full">
+                    <motion.div
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      className={`
+                        relative w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer
+                        transition-all duration-300 group overflow-hidden
+                        ${isActive ? 'bg-white/5' : 'hover:bg-white/5'}
+                      `}
+                    >
+                      {isActive && (
+                        <motion.div 
+                          layoutId="active-nav-bg"
+                          className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent border-l-2 border-primary"
+                          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                        />
+                      )}
+                      
+                      <Icon className={`w-5 h-5 relative z-10 shrink-0 ${isActive ? item.color : 'text-muted-foreground group-hover:text-foreground transition-colors'}`} />
+                      <span className="font-medium relative z-10 truncate text-foreground">
+                        {item.label}
+                      </span>
+                    </motion.div>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {footerSlot && (
+              <div className="w-full px-3 mb-4">
+                {footerSlot}
+              </div>
             )}
-          </button>
-        </div>
-
-        <nav className="flex-1 w-full px-3 flex flex-col gap-2">
-          {navItems.map((item) => {
-            const isActive = location.startsWith(item.path);
-            const Icon = item.icon;
             
-            return (
-              <Link key={item.id} href={item.path} className="w-full">
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className={`
-                    relative w-full flex items-center ${isCollapsed ? 'justify-center' : 'gap-3 px-3'} py-3 rounded-xl cursor-pointer
-                    transition-all duration-300 group overflow-hidden
-                    ${isActive ? 'bg-white/5' : 'hover:bg-white/5'}
-                  `}
-                >
-                  {isActive && (
-                    <motion.div 
-                      layoutId="active-nav-bg"
-                      className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent border-l-2 border-primary"
-                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    />
-                  )}
-                  
-                  <Icon className={`w-5 h-5 relative z-10 shrink-0 ${isActive ? item.color : 'text-muted-foreground group-hover:text-foreground transition-colors'}`} />
-                  {!isCollapsed && (
-                    <span className={`hidden md:block font-medium relative z-10 truncate ${isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}>
-                      {item.label}
-                    </span>
-                  )}
-                </motion.div>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {!isCollapsed && footerSlot && (
-          <div className="w-full px-3 mb-4">
-            {footerSlot}
-          </div>
+            <div className="p-4 mt-auto">
+              <div className="hidden md:block text-xs text-muted-foreground/50 text-center font-display uppercase tracking-widest truncate">
+                System v2.4.0
+              </div>
+            </div>
+          </motion.aside>
         )}
-        
-        <div className="p-4 mt-auto">
-          {!isCollapsed ? (
-            <div className="hidden md:block text-xs text-muted-foreground/50 text-center font-display uppercase tracking-widest truncate">
-              System v2.4.0
-            </div>
-          ) : (
-            <div className="w-full flex justify-center">
-              <div className="w-2 h-2 rounded-full bg-primary/20" />
-            </div>
-          )}
-        </div>
-      </motion.aside>
+      </AnimatePresence>
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col relative overflow-hidden">
@@ -97,7 +103,9 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 blur-[120px] rounded-full pointer-events-none" />
         <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-secondary/5 blur-[150px] rounded-full pointer-events-none" />
         
-        {children}
+        <div className="flex-1">
+          {children}
+        </div>
       </main>
     </div>
   );
