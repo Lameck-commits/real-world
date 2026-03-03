@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Film, Music, Sparkles } from "lucide-react";
-import { motion } from "framer-motion";
-import { ReactNode } from "react";
+import { MessageSquare, Film, Music, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ReactNode, useState } from "react";
 
 const navItems = [
   { id: "chat", icon: MessageSquare, label: "General AI", path: "/chat", color: "text-primary" },
@@ -11,16 +11,29 @@ const navItems = [
 
 export function SidebarLayout({ children, footerSlot }: { children: ReactNode, footerSlot?: ReactNode }) {
   const [location] = useLocation();
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden selection:bg-primary/20">
       {/* Sidebar */}
-      <aside className="w-20 md:w-64 glass-panel border-r border-white/5 flex flex-col items-center md:items-stretch py-6 z-10 relative">
-        <div className="px-4 mb-10 flex items-center justify-center md:justify-start gap-3">
-          <img src="/logo.png" alt="Wempsy AI" className="w-10 h-10 rounded-xl shadow-lg shadow-primary/20 object-cover" />
-          <h1 className="hidden md:block text-2xl font-display font-bold text-glow text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
-            WEMPSY
-          </h1>
+      <motion.aside 
+        initial={false}
+        animate={{ width: isCollapsed ? 80 : 256 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        className="glass-panel border-r border-white/5 flex flex-col items-center md:items-stretch py-6 z-10 relative overflow-hidden"
+      >
+        <div className={`px-4 mb-10 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} gap-3`}>
+          <button 
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+          >
+            <img src="/logo.png" alt="Wempsy AI" className="w-10 h-10 rounded-xl shadow-lg shadow-primary/20 object-cover shrink-0" />
+            {!isCollapsed && (
+              <h1 className="hidden md:block text-2xl font-display font-bold text-glow text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary truncate">
+                WEMPSY
+              </h1>
+            )}
+          </button>
         </div>
 
         <nav className="flex-1 w-full px-3 flex flex-col gap-2">
@@ -34,7 +47,7 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className={`
-                    relative w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer
+                    relative w-full flex items-center ${isCollapsed ? 'justify-center' : 'gap-3 px-3'} py-3 rounded-xl cursor-pointer
                     transition-all duration-300 group overflow-hidden
                     ${isActive ? 'bg-white/5' : 'hover:bg-white/5'}
                   `}
@@ -47,28 +60,36 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
                     />
                   )}
                   
-                  <Icon className={`w-5 h-5 relative z-10 ${isActive ? item.color : 'text-muted-foreground group-hover:text-foreground transition-colors'}`} />
-                  <span className={`hidden md:block font-medium relative z-10 ${isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}>
-                    {item.label}
-                  </span>
+                  <Icon className={`w-5 h-5 relative z-10 shrink-0 ${isActive ? item.color : 'text-muted-foreground group-hover:text-foreground transition-colors'}`} />
+                  {!isCollapsed && (
+                    <span className={`hidden md:block font-medium relative z-10 truncate ${isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}>
+                      {item.label}
+                    </span>
+                  )}
                 </motion.div>
               </Link>
             );
           })}
         </nav>
 
-        {footerSlot && (
+        {!isCollapsed && footerSlot && (
           <div className="w-full px-3 mb-4">
             {footerSlot}
           </div>
         )}
         
         <div className="p-4 mt-auto">
-          <div className="hidden md:block text-xs text-muted-foreground/50 text-center font-display uppercase tracking-widest">
-            System v2.4.0
-          </div>
+          {!isCollapsed ? (
+            <div className="hidden md:block text-xs text-muted-foreground/50 text-center font-display uppercase tracking-widest truncate">
+              System v2.4.0
+            </div>
+          ) : (
+            <div className="w-full flex justify-center">
+              <div className="w-2 h-2 rounded-full bg-primary/20" />
+            </div>
+          )}
         </div>
-      </aside>
+      </motion.aside>
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col relative overflow-hidden">
