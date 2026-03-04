@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Film, Music, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
+import { MessageSquare, Film, Music, Sparkles, ChevronLeft, ChevronRight, Settings } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactNode, useState, createContext, useContext, useEffect } from "react";
 
@@ -110,8 +110,17 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
               </div>
             )}
             
-            <div className="p-4 mt-auto">
-              <div className="hidden md:block text-xs text-muted-foreground/50 text-center font-display uppercase tracking-widest truncate">
+            <div className="px-3 mt-auto space-y-2">
+              <motion.div
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer hover:bg-white/5 transition-all group border border-transparent hover:border-white/5"
+              >
+                <Settings className="w-5 h-5 text-muted-foreground group-hover:text-foreground transition-colors" />
+                <span className="font-medium text-muted-foreground group-hover:text-foreground">Settings</span>
+              </motion.div>
+              
+              <div className="hidden md:block text-xs text-muted-foreground/30 text-center font-display uppercase tracking-widest truncate py-2">
                 System v2.4.0
               </div>
             </div>
