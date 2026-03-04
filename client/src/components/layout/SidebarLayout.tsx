@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { MessageSquare, Film, Music, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, createContext, useContext, useEffect } from "react";
 
 const navItems = [
   { id: "chat", icon: MessageSquare, label: "General AI", path: "/chat", color: "text-primary" },
@@ -9,9 +9,31 @@ const navItems = [
   { id: "music", icon: Music, label: "Music Lab", path: "/music", color: "text-accent" },
 ];
 
+interface SidebarContextType {
+  isCollapsed: boolean;
+  setIsCollapsed: (collapsed: boolean) => void;
+}
+
+const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
+
+export const useSidebar = () => {
+  const context = useContext(SidebarContext);
+  if (!context) throw new Error("useSidebar must be used within SidebarLayout");
+  return context;
+};
+
+export function SidebarProvider({ children }: { children: ReactNode }) {
+  const [isCollapsed, setIsCollapsed] = useState(true);
+  return (
+    <SidebarContext.Provider value={{ isCollapsed, setIsCollapsed }}>
+      {children}
+    </SidebarContext.Provider>
+  );
+}
+
 export function SidebarLayout({ children, footerSlot }: { children: ReactNode, footerSlot?: ReactNode }) {
   const [location] = useLocation();
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  const { isCollapsed, setIsCollapsed } = useSidebar();
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden selection:bg-primary/20">

@@ -1,4 +1,4 @@
-import { SidebarLayout } from "@/components/layout/SidebarLayout";
+import { SidebarLayout, useSidebar } from "@/components/layout/SidebarLayout";
 import { useFilmScripts, useFilmScript, useCreateFilmScript } from "@/hooks/use-film";
 import { useState } from "react";
 import { Clapperboard, Plus, Loader2, Sparkles, FileText } from "lucide-react";
@@ -9,6 +9,7 @@ import remarkGfm from "remark-gfm";
 export default function FilmPage() {
   const { data: scripts, isLoading: loadingList } = useFilmScripts();
   const createScriptMutation = useCreateFilmScript();
+  const { setIsCollapsed } = useSidebar();
   
   const [activeId, setActiveId] = useState<number | null>(null);
   const { data: activeScript, isLoading: loadingScript } = useFilmScript(activeId);
@@ -24,10 +25,49 @@ export default function FilmPage() {
     setIdea("");
     setIsCreating(false);
     setActiveId(newScript.id);
+    setIsCollapsed(true);
   };
 
+  const handleSelectScript = (id: number) => {
+    setActiveId(id);
+    setIsCreating(false);
+    setIsCollapsed(true);
+  };
+
+  const FilmVaultFooter = (
+    <div className="flex flex-col h-full">
+      <div className="p-3 border-b border-white/5 flex items-center justify-between">
+        <h2 className="font-display font-semibold text-sm text-secondary">Film Vault</h2>
+        <button 
+          onClick={() => { setIsCreating(true); setActiveId(null); }}
+          className="p-1.5 rounded-md bg-secondary/10 text-secondary hover:bg-secondary/20 transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden max-h-[300px]">
+        {loadingList ? (
+          <div className="flex justify-center p-2"><Loader2 className="w-4 h-4 animate-spin text-secondary" /></div>
+        ) : scripts?.map(script => (
+          <div 
+            key={script.id}
+            onClick={() => handleSelectScript(script.id)}
+            className={`
+              flex items-center gap-2 p-2 rounded-md cursor-pointer transition-all
+              ${activeId === script.id && !isCreating ? 'bg-secondary/10 border border-secondary/20' : 'hover:bg-white/5 border border-transparent'}
+            `}
+          >
+            <FileText className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+            <p className="text-xs font-medium truncate text-foreground">{script.idea}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <SidebarLayout>
+    <SidebarLayout footerSlot={FilmVaultFooter}>
       <div className="flex h-full w-full">
         
         {/* Scripts List Pane */}
@@ -48,7 +88,7 @@ export default function FilmPage() {
             ) : scripts?.map(script => (
               <div 
                 key={script.id}
-                onClick={() => { setActiveId(script.id); setIsCreating(false); }}
+                onClick={() => handleSelectScript(script.id)}
                 className={`
                   flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all
                   ${activeId === script.id && !isCreating ? 'bg-secondary/10 border border-secondary/20' : 'hover:bg-white/5 border border-transparent'}

@@ -1,4 +1,4 @@
-import { SidebarLayout } from "@/components/layout/SidebarLayout";
+import { SidebarLayout, useSidebar } from "@/components/layout/SidebarLayout";
 import { useConversations, useConversation, useCreateConversation, useDeleteConversation, useChatStream } from "@/hooks/use-chat";
 import { useState, useRef, useEffect } from "react";
 import { format } from "date-fns";
@@ -9,6 +9,7 @@ export default function ChatPage() {
   const { data: conversations, isLoading: loadingLists } = useConversations();
   const createConvMutation = useCreateConversation();
   const deleteConvMutation = useDeleteConversation();
+  const { setIsCollapsed } = useSidebar();
   
   const [activeId, setActiveId] = useState<number | null>(null);
   const { data: activeConv, isLoading: loadingConv } = useConversation(activeId);
@@ -30,6 +31,12 @@ export default function ChatPage() {
   const handleCreate = async () => {
     const newConv = await createConvMutation.mutateAsync("New AI Session");
     setActiveId(newConv.id);
+    setIsCollapsed(true);
+  };
+
+  const handleSelectSession = (id: number) => {
+    setActiveId(id);
+    setIsCollapsed(true);
   };
 
   const handleSend = (e: React.FormEvent) => {
@@ -58,7 +65,7 @@ export default function ChatPage() {
         ) : conversations?.map(conv => (
           <div 
             key={conv.id}
-            onClick={() => setActiveId(conv.id)}
+            onClick={() => handleSelectSession(conv.id)}
             className={`
               flex items-center justify-between p-2 rounded-md cursor-pointer transition-all group
               ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
@@ -102,7 +109,7 @@ export default function ChatPage() {
         ) : conversations?.map(conv => (
           <div 
             key={conv.id}
-            onClick={() => setActiveId(conv.id)}
+            onClick={() => handleSelectSession(conv.id)}
             className={`
               flex items-center justify-between p-2 rounded-md cursor-pointer transition-all group
               ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
@@ -150,7 +157,7 @@ export default function ChatPage() {
             ) : conversations?.map(conv => (
               <div 
                 key={conv.id}
-                onClick={() => setActiveId(conv.id)}
+                onClick={() => handleSelectSession(conv.id)}
                 className={`
                   flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all group
                   ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}

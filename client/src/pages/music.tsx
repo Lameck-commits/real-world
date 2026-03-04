@@ -1,4 +1,4 @@
-import { SidebarLayout } from "@/components/layout/SidebarLayout";
+import { SidebarLayout, useSidebar } from "@/components/layout/SidebarLayout";
 import { useMusicProjects, useMusicProject, useCreateMusicProject, useUploadVocal, useMixMusic } from "@/hooks/use-music";
 import { useState, useRef } from "react";
 import { Music, Plus, Loader2, Play, Mic, Upload, Settings2, Disc3 } from "lucide-react";
@@ -9,6 +9,7 @@ export default function MusicPage() {
   const createProjectMutation = useCreateMusicProject();
   const uploadVocalMutation = useUploadVocal();
   const mixMusicMutation = useMixMusic();
+  const { setIsCollapsed } = useSidebar();
   
   const [activeId, setActiveId] = useState<number | null>(null);
   const { data: activeProject, isLoading: loadingProject } = useMusicProject(activeId);
@@ -28,6 +29,13 @@ export default function MusicPage() {
     setGenre("");
     setIsCreating(false);
     setActiveId(newProject.id);
+    setIsCollapsed(true);
+  };
+
+  const handleSelectProject = (id: number) => {
+    setActiveId(id);
+    setIsCreating(false);
+    setIsCollapsed(true);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,6 +59,40 @@ export default function MusicPage() {
     }
   };
 
+  const MusicTracksFooter = (
+    <div className="flex flex-col h-full">
+      <div className="p-3 border-b border-white/5 flex items-center justify-between">
+        <h2 className="font-display font-semibold text-sm text-blue-400">Tracks</h2>
+        <button 
+          onClick={() => { setIsCreating(true); setActiveId(null); }}
+          className="p-1.5 rounded-md bg-blue-400/10 text-blue-400 hover:bg-blue-400/20 transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden max-h-[300px]">
+        {loadingList ? (
+          <div className="flex justify-center p-2"><Loader2 className="w-4 h-4 animate-spin text-blue-400" /></div>
+        ) : projects?.map(project => (
+          <div 
+            key={project.id}
+            onClick={() => handleSelectProject(project.id)}
+            className={`
+              flex items-center gap-2 p-2 rounded-md cursor-pointer transition-all
+              ${activeId === project.id && !isCreating ? 'bg-blue-400/10 border border-blue-400/20' : 'hover:bg-white/5 border border-transparent'}
+            `}
+          >
+            <Disc3 className={`w-3.5 h-3.5 shrink-0 ${getStatusColor(project.status)}`} />
+            <div className="truncate">
+              <p className="text-xs font-medium truncate text-foreground">{project.name}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   const renderStatusStep = (step: number, title: string, currentStatus: string) => {
     const statusMap = { 'draft': 0, 'beat_ready': 1, 'vocal_added': 2, 'mixed': 3 };
     const currentIndex = statusMap[currentStatus as keyof typeof statusMap] || 0;
@@ -69,7 +111,7 @@ export default function MusicPage() {
   };
 
   return (
-    <SidebarLayout>
+    <SidebarLayout footerSlot={MusicTracksFooter}>
       <div className="flex h-full w-full">
         
         {/* Projects List Pane */}
@@ -90,7 +132,7 @@ export default function MusicPage() {
             ) : projects?.map(project => (
               <div 
                 key={project.id}
-                onClick={() => { setActiveId(project.id); setIsCreating(false); }}
+                onClick={() => handleSelectProject(project.id)}
                 className={`
                   flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all
                   ${activeId === project.id && !isCreating ? 'bg-blue-400/10 border border-blue-400/20' : 'hover:bg-white/5 border border-transparent'}
