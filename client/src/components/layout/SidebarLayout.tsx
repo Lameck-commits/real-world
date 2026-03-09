@@ -95,13 +95,13 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
               </button>
             </div>
 
-            <nav className="flex-1 w-full px-3 flex flex-col gap-2">
+            <nav className="flex-1 w-full px-3 flex flex-col gap-2 overflow-y-auto scrollbar-hidden">
               {navItems.map((item) => {
                 const isActive = location.startsWith(item.path);
                 const Icon = item.icon;
                 
                 return (
-                  <Link key={item.id} href={item.path} className="w-full">
+                  <Link key={item.id} href={item.path} className="w-full" onClick={() => setIsCollapsed(true)}>
                     <motion.div
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
