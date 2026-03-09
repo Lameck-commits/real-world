@@ -101,7 +101,7 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
                 const Icon = item.icon;
                 
                 return (
-                  <Link key={item.id} href={item.path} className="w-full" onClick={() => setIsCollapsed(true)}>
+                  <Link key={item.id} href={item.path} className="w-full">
                     <motion.div
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
