@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Film, Music, Sparkles, ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import { MessageSquare, Film, Music, Sparkles, ChevronLeft, ChevronRight, Settings, Palette } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactNode, useState, createContext, useContext, useEffect } from "react";
 
@@ -9,9 +9,13 @@ const navItems = [
   { id: "music", icon: Music, label: "Music Lab", path: "/music", color: "text-accent" },
 ];
 
+type ThemeColor = "cyan" | "purple" | "blue" | "green" | "red";
+
 interface SidebarContextType {
   isCollapsed: boolean;
   setIsCollapsed: (collapsed: boolean) => void;
+  themeColor: ThemeColor;
+  setThemeColor: (color: ThemeColor) => void;
 }
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
@@ -22,10 +26,30 @@ export const useSidebar = () => {
   return context;
 };
 
+const themeColors: Record<ThemeColor, { primary: string; ring: string }> = {
+  cyan: { primary: "190 90% 50%", ring: "190 90% 50%" },
+  purple: { primary: "280 85% 60%", ring: "280 85% 60%" },
+  blue: { primary: "220 90% 55%", ring: "220 90% 55%" },
+  green: { primary: "142 70% 45%", ring: "142 70% 45%" },
+  red: { primary: "0 84% 60%", ring: "0 84% 60%" },
+};
+
 export function SidebarProvider({ children }: { children: ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(true);
+  const [themeColor, setThemeColor] = useState<ThemeColor>(() => {
+    return (localStorage.getItem("wempsy-theme-color") as ThemeColor) || "cyan";
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const colors = themeColors[themeColor];
+    root.style.setProperty("--primary", colors.primary);
+    root.style.setProperty("--ring", colors.ring);
+    localStorage.setItem("wempsy-theme-color", themeColor);
+  }, [themeColor]);
+
   return (
-    <SidebarContext.Provider value={{ isCollapsed, setIsCollapsed }}>
+    <SidebarContext.Provider value={{ isCollapsed, setIsCollapsed, themeColor, setThemeColor }}>
       {children}
     </SidebarContext.Provider>
   );
@@ -33,7 +57,8 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
 
 export function SidebarLayout({ children, footerSlot }: { children: ReactNode, footerSlot?: ReactNode }) {
   const [location] = useLocation();
-  const { isCollapsed, setIsCollapsed } = useSidebar();
+  const { isCollapsed, setIsCollapsed, themeColor, setThemeColor } = useSidebar();
+  const [showSettings, setShowSettings] = useState(false);
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden selection:bg-primary/20">
@@ -111,13 +136,44 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
             )}
             
             <div className="px-3 mt-auto space-y-2">
+              <AnimatePresence>
+                {showSettings && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden bg-white/5 rounded-xl p-3 mb-2 border border-white/5"
+                  >
+                    <div className="flex items-center gap-2 mb-3 text-xs font-display tracking-widest uppercase text-muted-foreground">
+                      <Palette className="w-3 h-3" />
+                      Theme Color
+                    </div>
+                    <div className="flex gap-2 justify-between">
+                      {(Object.keys(themeColors) as ThemeColor[]).map((color) => (
+                        <button
+                          key={color}
+                          onClick={() => setThemeColor(color)}
+                          className={`w-6 h-6 rounded-full transition-all border-2 ${
+                            themeColor === color ? 'border-white scale-110 shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'
+                          }`}
+                          style={{ 
+                            backgroundColor: `hsl(${themeColors[color].primary.replace(/ /g, ',')})` 
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               <motion.div
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer hover:bg-white/5 transition-all group border border-transparent hover:border-white/5"
+                onClick={() => setShowSettings(!showSettings)}
+                className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer transition-all group border border-transparent ${showSettings ? 'bg-white/5 border-white/10' : 'hover:bg-white/5 hover:border-white/5'}`}
               >
-                <Settings className="w-5 h-5 text-muted-foreground group-hover:text-foreground transition-colors" />
-                <span className="font-medium text-muted-foreground group-hover:text-foreground">Settings</span>
+                <Settings className={`w-5 h-5 transition-colors ${showSettings ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'}`} />
+                <span className={`font-medium transition-colors ${showSettings ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}>Settings</span>
               </motion.div>
               
               <div className="hidden md:block text-xs text-muted-foreground/30 text-center font-display uppercase tracking-widest truncate py-2">
