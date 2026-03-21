@@ -1,7 +1,8 @@
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Film, Music, Sparkles, ChevronLeft, ChevronRight, Settings, Palette } from "lucide-react";
+import { MessageSquare, Film, Music, ChevronLeft, Settings, Palette, LogOut, User } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactNode, useState, createContext, useContext, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 
 const navItems = [
   { id: "chat", icon: MessageSquare, label: "General AI", path: "/chat", color: "text-primary" },
@@ -59,6 +60,13 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
   const [location] = useLocation();
   const { isCollapsed, setIsCollapsed, themeColor, setThemeColor } = useSidebar();
   const [showSettings, setShowSettings] = useState(false);
+  const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    setIsCollapsed(true);
+    window.location.href = "/auth";
+  };
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden selection:bg-primary/20">
@@ -176,7 +184,28 @@ export function SidebarLayout({ children, footerSlot }: { children: ReactNode, f
                 <span className={`font-medium transition-colors ${showSettings ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}`}>Settings</span>
               </motion.div>
               
-              <div className="hidden md:block text-xs text-muted-foreground/30 text-center font-display uppercase tracking-widest truncate py-2">
+              {/* User info + logout */}
+              {user && (
+                <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/3 border border-white/5">
+                  <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
+                    <User className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-foreground truncate">{user.fullName}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">{user.email}</p>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    data-testid="button-logout"
+                    title="Log out"
+                    className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive text-muted-foreground transition-colors shrink-0"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <div className="hidden md:block text-xs text-muted-foreground/30 text-center font-display uppercase tracking-widest truncate py-1">
                 System v2.4.0
               </div>
             </div>

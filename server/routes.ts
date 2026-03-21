@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { registerChatRoutes } from "./replit_integrations/chat";
+import { registerAuthRoutes } from "./auth-routes";
 import multer from "multer";
 import { GoogleGenAI } from "@google/genai";
 
@@ -23,6 +24,9 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Auth routes
+  registerAuthRoutes(app);
+
   // General Mode: Chat routes
   registerChatRoutes(app);
 
