@@ -135,5 +135,72 @@ export async function registerRoutes(
   // Serve the uploads directory
   app.use('/uploads', express.static('uploads'));
 
+  // --- localStorage-mode AI endpoints (no DB) ---
+
+  // Chat streaming: takes full message history, streams back AI reply
+  app.post("/api/ai/stream", async (req, res) => {
+    try {
+      const { messages } = req.body as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      if (!Array.isArray(messages) || messages.length === 0) {
+        return res.status(400).json({ error: "messages required" });
+      }
+
+      const chatMessages = messages.map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }],
+      }));
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const stream = await ai.models.generateContentStream({
+        model: "gemini-2.5-flash",
+        contents: chatMessages,
+        config: { maxOutputTokens: 8192 },
+      });
+
+      for await (const chunk of stream) {
+        const text = chunk.text || "";
+        if (text) {
+          res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+        }
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error in /api/ai/stream:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ error: "Stream failed" })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ error: "Stream failed" });
+      }
+    }
+  });
+
+  // Film generation: returns generated script text, no DB
+  app.post("/api/ai/film/generate", async (req, res) => {
+    try {
+      const { idea } = req.body as { idea: string };
+      if (!idea?.trim()) {
+        return res.status(400).json({ error: "idea required" });
+      }
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: `Generate a detailed short film script and shot list based on this idea:\n\n${idea}`,
+      });
+
+      res.json({ content: response.text || "No script generated." });
+    } catch (error) {
+      console.error("Error in /api/ai/film/generate:", error);
+      res.status(500).json({ error: "Generation failed" });
+    }
+  });
+
   return httpServer;
 }

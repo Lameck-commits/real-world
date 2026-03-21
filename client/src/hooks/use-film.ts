@@ -1,53 +1,67 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl } from "@shared/routes";
+import { useState, useEffect, useCallback } from "react";
+import {
+  getFilmScripts,
+  getFilmScript,
+  saveFilmScript,
+  deleteFilmScript,
+  type LocalFilmScript,
+} from "@/lib/localStore";
 import { useToast } from "@/hooks/use-toast";
 
 export function useFilmScripts() {
-  return useQuery({
-    queryKey: [api.film.list.path],
-    queryFn: async () => {
-      const res = await fetch(api.film.list.path);
-      if (!res.ok) throw new Error("Failed to fetch film scripts");
-      return api.film.list.responses[200].parse(await res.json());
-    }
-  });
+  const [data, setData] = useState<LocalFilmScript[]>(() => getFilmScripts());
+
+  const refresh = useCallback(() => setData(getFilmScripts()), []);
+
+  return { data, isLoading: false, refresh };
 }
 
-export function useFilmScript(id: number | null) {
-  return useQuery({
-    queryKey: [api.film.get.path, id],
-    queryFn: async () => {
-      if (!id) return null;
-      const url = buildUrl(api.film.get.path, { id });
-      const res = await fetch(url);
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error("Failed to fetch film script");
-      return api.film.get.responses[200].parse(await res.json());
-    },
-    enabled: !!id
-  });
+export function useFilmScript(id: string | null) {
+  const [data, setData] = useState<LocalFilmScript | null>(null);
+
+  useEffect(() => {
+    if (!id) { setData(null); return; }
+    setData(getFilmScript(id));
+  }, [id]);
+
+  const refresh = useCallback(() => {
+    if (id) setData(getFilmScript(id));
+  }, [id]);
+
+  return { data, isLoading: false, refresh };
 }
 
 export function useCreateFilmScript() {
-  const queryClient = useQueryClient();
+  const [isPending, setIsPending] = useState(false);
   const { toast } = useToast();
 
-  return useMutation({
-    mutationFn: async (idea: string) => {
-      const res = await fetch(api.film.create.path, {
-        method: api.film.create.method,
+  const mutateAsync = async (idea: string): Promise<LocalFilmScript> => {
+    setIsPending(true);
+    try {
+      const res = await fetch("/api/ai/film/generate", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idea }),
       });
+
       if (!res.ok) throw new Error("Failed to generate film script");
-      return api.film.create.responses[201].parse(await res.json());
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: [api.film.list.path] });
-      toast({ title: "Success", description: "Film script generated successfully!" });
-    },
-    onError: (error) => {
+
+      const { content } = await res.json();
+      const script = saveFilmScript(idea, content);
+      toast({ title: "Success", description: "Film script generated!" });
+      return script;
+    } catch (error: any) {
       toast({ title: "Generation Error", description: error.message, variant: "destructive" });
+      throw error;
+    } finally {
+      setIsPending(false);
     }
-  });
+  };
+
+  return { mutateAsync, isPending };
+}
+
+export function useDeleteFilmScript() {
+  const mutate = (id: string) => deleteFilmScript(id);
+  return { mutate };
 }
