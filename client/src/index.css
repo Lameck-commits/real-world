@@ -60,8 +60,9 @@
     @apply bg-background text-foreground antialiased selection:bg-primary/30 selection:text-primary;
     font-family: var(--font-sans);
     background-image: 
-      radial-gradient(circle at 15% 50%, hsla(280, 85%, 60%, 0.05), transparent 25%),
-      radial-gradient(circle at 85% 30%, hsla(190, 90%, 50%, 0.05), transparent 25%);
+      radial-gradient(circle at 15% 50%, hsl(var(--primary) / 0.07), transparent 35%),
+      radial-gradient(circle at 85% 30%, hsl(var(--primary) / 0.05), transparent 35%),
+      radial-gradient(circle at 50% 90%, hsl(var(--primary) / 0.04), transparent 40%);
     background-attachment: fixed;
   }
 
