@@ -16,6 +16,7 @@ export default function MusicPage() {
   const createProjectMutation = useCreateMusicProject();
   const uploadVocalMutation = useUploadVocal();
   const mixMusicMutation = useMixMusic();
+  const { mixStage } = mixMusicMutation;
   const { setIsCollapsed } = useSidebar();
 
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -420,19 +421,56 @@ export default function MusicPage() {
 
                   {/* Step 3: Mix */}
                   {activeProject.status === "vocal_added" && (
-                    <div className="flex justify-center py-4">
-                      <button
-                        onClick={handleMix}
-                        disabled={mixMusicMutation.isPending}
-                        data-testid="button-generate-mix"
-                        className="px-10 py-5 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-400 text-black font-display font-bold text-lg uppercase tracking-widest shadow-[0_0_30px_rgba(34,197,94,0.4)] hover:shadow-[0_0_40px_rgba(34,197,94,0.6)] hover:scale-105 transition-all flex items-center gap-3 disabled:opacity-50 disabled:hover:scale-100"
-                      >
-                        {mixMusicMutation.isPending ? (
-                          <><Loader2 className="w-6 h-6 animate-spin" /> Mixing…</>
-                        ) : (
-                          <><Settings2 className="w-6 h-6" /> Generate Final Mix</>
-                        )}
-                      </button>
+                    <div className="glass-panel p-6 rounded-2xl border-l-4 border-l-green-400">
+                      <h3 className="font-display tracking-widest uppercase text-sm mb-4 text-green-400 flex items-center gap-2">
+                        <Settings2 className="w-4 h-4" /> Professional Master
+                      </h3>
+                      <p className="text-sm text-muted-foreground mb-6">
+                        AI will analyze your genre, composition energy, and BPM to calculate custom EQ, compression, reverb, and gain staging before rendering your final master.
+                      </p>
+
+                      {mixMusicMutation.isPending ? (
+                        <div className="space-y-3">
+                          {/* Stage 1 */}
+                          <div className={`flex items-center gap-3 transition-opacity ${mixStage === "analyzing" ? "opacity-100" : mixStage === "mixing" ? "opacity-40" : "opacity-50"}`}>
+                            <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${mixStage === "analyzing" ? "border-blue-400" : mixStage === "mixing" ? "border-green-400 bg-green-400/20" : "border-white/20"}`}>
+                              {mixStage === "mixing" ? (
+                                <Zap className="w-3 h-3 text-green-400" />
+                              ) : mixStage === "analyzing" ? (
+                                <Loader2 className="w-3 h-3 text-blue-400 animate-spin" />
+                              ) : null}
+                            </div>
+                            <span className="text-sm font-medium text-foreground">Analyzing track with AI…</span>
+                            {mixStage === "analyzing" && (
+                              <div className="flex-1 h-1 bg-white/5 rounded-full overflow-hidden">
+                                <motion.div className="h-full bg-gradient-to-r from-blue-400 to-cyan-400" animate={{ x: ["-100%", "100%"] }} transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }} />
+                              </div>
+                            )}
+                          </div>
+                          {/* Stage 2 */}
+                          <div className={`flex items-center gap-3 transition-opacity ${mixStage === "mixing" ? "opacity-100" : "opacity-40"}`}>
+                            <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${mixStage === "mixing" ? "border-green-400" : "border-white/20"}`}>
+                              {mixStage === "mixing" && <Loader2 className="w-3 h-3 text-green-400 animate-spin" />}
+                            </div>
+                            <span className="text-sm font-medium text-foreground">Processing audio — EQ · Compression · Reverb · Limiter</span>
+                            {mixStage === "mixing" && (
+                              <div className="flex-1 h-1 bg-white/5 rounded-full overflow-hidden">
+                                <motion.div className="h-full bg-gradient-to-r from-green-400 to-emerald-400" animate={{ x: ["-100%", "100%"] }} transition={{ repeat: Infinity, duration: 1.0, ease: "linear" }} />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex justify-center">
+                          <button
+                            onClick={handleMix}
+                            data-testid="button-generate-mix"
+                            className="px-10 py-5 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-400 text-black font-display font-bold text-lg uppercase tracking-widest shadow-[0_0_30px_rgba(34,197,94,0.4)] hover:shadow-[0_0_40px_rgba(34,197,94,0.6)] hover:scale-105 transition-all flex items-center gap-3"
+                          >
+                            <Settings2 className="w-6 h-6" /> Generate Final Master
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -441,12 +479,34 @@ export default function MusicPage() {
                     <motion.div
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      className="glass-panel p-8 rounded-2xl border border-green-500/30 bg-green-500/5 shadow-[0_0_40px_rgba(34,197,94,0.1)]"
+                      className="glass-panel p-8 rounded-2xl border border-green-500/30 bg-green-500/5 shadow-[0_0_40px_rgba(34,197,94,0.15)]"
                     >
-                      <h3 className="font-display tracking-widest uppercase text-sm mb-6 text-green-400 flex items-center gap-2">
-                        <Disc3 className="w-5 h-5" /> Final Master
-                      </h3>
+                      <div className="flex items-start justify-between mb-6 gap-4">
+                        <h3 className="font-display tracking-widest uppercase text-sm text-green-400 flex items-center gap-2">
+                          <Disc3 className="w-5 h-5" /> Final Master
+                        </h3>
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            "HPF/LPF",
+                            "Presence EQ",
+                            "De-esser",
+                            "Compression",
+                            "Reverb",
+                            "Limiter",
+                          ].map((tag) => (
+                            <span
+                              key={tag}
+                              className="text-[10px] font-display tracking-widest uppercase px-2 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
                       <audio controls src={activeProject.finalMixUrl} className="w-full h-14" />
+                      <p className="text-xs text-muted-foreground mt-3 text-center">
+                        AI-mixed · Genre-adaptive · Professional master chain applied
+                      </p>
                     </motion.div>
                   )}
 

@@ -236,6 +236,88 @@ Genre rules: Trap=bpm 130-160 minor lots of hihat steps. Hip-hop=85-100 boom-bap
     }
   });
 
+  // AI professional mix parameters
+  app.post("/api/ai/music/mix-params", async (req, res) => {
+    try {
+      const { genre, composition, hasVocals } = req.body as {
+        genre: string;
+        composition?: { bpm?: number; key?: string; scale?: string; energy?: string };
+        hasVocals?: boolean;
+      };
+
+      const prompt = `You are a professional audio mixing engineer AI.
+Given the following track info, return optimal mixing parameters as JSON.
+
+Song genre: ${genre}
+BPM: ${composition?.bpm ?? "unknown"}
+Key/Scale: ${composition?.key ?? "?"} ${composition?.scale ?? ""}
+Energy: ${composition?.energy ?? "medium"}
+Has vocals: ${hasVocals ? "yes" : "no"}
+
+Rules by genre:
+- Trap/Hip-hop: heavy bass presence, ducked beat when vocals play, short verb
+- Pop/EDM: bright vocals, wide stereo, moderate reverb, punchy beat
+- Lo-fi: warm (low-pass everything), long gentle reverb, low energy compression
+- Synthwave/Ambient: wide reverb, lush pad space, moderate vocal presence
+- Rock/Metal: mid-forward vocals, tight short reverb, punchy drums, minimal ducking
+- R&B/Soul: warm vocals, smooth compression, medium reverb, subtle chorus
+
+Respond ONLY with valid JSON, no markdown:
+{
+  "beatGain": <0.3-0.75>,
+  "vocalGain": <0.7-1.1>,
+  "vocalHpf": <80-200>,
+  "vocalPresenceFreq": <2000-5000>,
+  "vocalPresenceGain": <2-8>,
+  "vocalDeesserFreq": <6000-9000>,
+  "vocalDeesserGain": <-6 to -1>,
+  "vocalCompThreshold": <-30 to -12>,
+  "vocalCompRatio": <2-8>,
+  "beatLpf": <8000-18000>,
+  "beatHpf": <40-100>,
+  "reverbWet": <0.08-0.45>,
+  "reverbDecay": <0.5-4.0>,
+  "masterGain": <0.75-0.95>
+}`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: prompt,
+      });
+
+      let text = response.text || "{}";
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) text = jsonMatch[0];
+
+      const params = JSON.parse(text);
+      res.json(params);
+    } catch (error) {
+      console.error("Error in /api/ai/music/mix-params:", error);
+      // Genre-aware fallback defaults
+      const { genre } = req.body as { genre?: string };
+      const g = (genre || "").toLowerCase();
+      const isLofi = g.includes("lo-fi") || g.includes("lofi");
+      const isRock = g.includes("rock") || g.includes("metal");
+      const isEDM = g.includes("edm") || g.includes("electro") || g.includes("synthwave");
+      res.json({
+        beatGain: isRock ? 0.6 : isLofi ? 0.5 : 0.55,
+        vocalGain: isLofi ? 0.8 : 0.9,
+        vocalHpf: isLofi ? 100 : isRock ? 150 : 120,
+        vocalPresenceFreq: isLofi ? 2500 : isRock ? 4000 : 3200,
+        vocalPresenceGain: isLofi ? 2 : isRock ? 6 : 4,
+        vocalDeesserFreq: 7500,
+        vocalDeesserGain: -3,
+        vocalCompThreshold: isLofi ? -24 : -20,
+        vocalCompRatio: isLofi ? 3 : isRock ? 5 : 4,
+        beatLpf: isLofi ? 9000 : isEDM ? 18000 : 13000,
+        beatHpf: isRock ? 80 : 60,
+        reverbWet: isLofi ? 0.35 : isRock ? 0.12 : isEDM ? 0.28 : 0.22,
+        reverbDecay: isLofi ? 2.5 : isRock ? 0.8 : 1.8,
+        masterGain: 0.88,
+      });
+    }
+  });
+
   // Film generation: returns generated script text, no DB
   app.post("/api/ai/film/generate", async (req, res) => {
     try {

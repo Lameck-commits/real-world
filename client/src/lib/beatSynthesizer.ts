@@ -274,39 +274,189 @@ export async function synthesizeBeat(comp: MusicComposition): Promise<string> {
   return URL.createObjectURL(blob);
 }
 
-// ── Mix beat + vocal ──────────────────────────────────────────────────────────
+// ── Professional mix types ────────────────────────────────────────────────────
 
-export async function mixAudio(beatUrl: string, vocalDataUrl: string): Promise<string> {
-  const audioCtx = new AudioContext();
+export interface MixParams {
+  beatGain: number;
+  vocalGain: number;
+  vocalHpf: number;
+  vocalPresenceFreq: number;
+  vocalPresenceGain: number;
+  vocalDeesserFreq: number;
+  vocalDeesserGain: number;
+  vocalCompThreshold: number;
+  vocalCompRatio: number;
+  beatLpf: number;
+  beatHpf: number;
+  reverbWet: number;
+  reverbDecay: number;
+  masterGain: number;
+}
 
+const DEFAULT_MIX_PARAMS: MixParams = {
+  beatGain: 0.55,
+  vocalGain: 0.9,
+  vocalHpf: 120,
+  vocalPresenceFreq: 3200,
+  vocalPresenceGain: 4,
+  vocalDeesserFreq: 7500,
+  vocalDeesserGain: -3,
+  vocalCompThreshold: -20,
+  vocalCompRatio: 4,
+  beatLpf: 13000,
+  beatHpf: 60,
+  reverbWet: 0.22,
+  reverbDecay: 1.8,
+  masterGain: 0.88,
+};
+
+// Generate a synthetic exponential-decay reverb impulse response
+function createReverbIR(ctx: OfflineAudioContext, decaySeconds: number): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const len = Math.ceil(sr * Math.max(0.2, decaySeconds));
+  const ir = ctx.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.2);
+      d[i] = (Math.random() * 2 - 1) * env;
+    }
+  }
+  return ir;
+}
+
+// ── Professional mix beat + vocal ─────────────────────────────────────────────
+// Signal chain:
+//   Beat:  src → HPF → LPF → light compressor → gain ──────────────────────→ master bus
+//   Vocal: src → HPF → presence EQ → de-esser → compressor → gain → dry ──→ master bus
+//                                                           └→ reverb send → wet gain ──→ master bus
+//   Master bus: DynamicsCompressor (limiter) → gain → destination
+
+export async function mixAudio(
+  beatUrl: string,
+  vocalDataUrl: string,
+  params: MixParams = DEFAULT_MIX_PARAMS,
+): Promise<string> {
+  // Decode in a temporary context first
+  const tmpCtx = new AudioContext();
   const [beatBuf, vocalBuf] = await Promise.all([
-    fetch(beatUrl)
-      .then((r) => r.arrayBuffer())
-      .then((ab) => audioCtx.decodeAudioData(ab)),
-    fetch(vocalDataUrl)
-      .then((r) => r.arrayBuffer())
-      .then((ab) => audioCtx.decodeAudioData(ab)),
+    fetch(beatUrl).then((r) => r.arrayBuffer()).then((ab) => tmpCtx.decodeAudioData(ab)),
+    fetch(vocalDataUrl).then((r) => r.arrayBuffer()).then((ab) => tmpCtx.decodeAudioData(ab)),
   ]);
-  await audioCtx.close();
+  await tmpCtx.close();
 
+  const sr = Math.max(beatBuf.sampleRate, vocalBuf.sampleRate);
   const maxLen = Math.max(beatBuf.duration, vocalBuf.duration);
-  const sr = beatBuf.sampleRate;
-  const offline = new OfflineAudioContext(2, Math.ceil(maxLen * sr), sr);
+  // Pad 0.5s for reverb tail
+  const totalLen = Math.ceil((maxLen + 0.5) * sr);
+  const offline = new OfflineAudioContext(2, totalLen, sr);
 
+  // ── Master bus: limiter + output gain ───────────────────────────────────
+  const masterLimiter = offline.createDynamicsCompressor();
+  masterLimiter.threshold.value = -3;
+  masterLimiter.knee.value = 1;
+  masterLimiter.ratio.value = 20;
+  masterLimiter.attack.value = 0.001;
+  masterLimiter.release.value = 0.2;
+
+  const masterGainNode = offline.createGain();
+  masterGainNode.gain.value = params.masterGain;
+
+  masterLimiter.connect(masterGainNode).connect(offline.destination);
+
+  // ── Beat chain ───────────────────────────────────────────────────────────
   const beatSrc = offline.createBufferSource();
   beatSrc.buffer = beatBuf;
   beatSrc.loop = true;
   beatSrc.loopEnd = beatBuf.duration;
-  const beatGain = offline.createGain();
-  beatGain.gain.value = 0.65;
-  beatSrc.connect(beatGain).connect(offline.destination);
+
+  const beatHpf = offline.createBiquadFilter();
+  beatHpf.type = "highpass";
+  beatHpf.frequency.value = params.beatHpf;
+  beatHpf.Q.value = 0.7;
+
+  const beatLpf = offline.createBiquadFilter();
+  beatLpf.type = "lowpass";
+  beatLpf.frequency.value = params.beatLpf;
+  beatLpf.Q.value = 0.7;
+
+  const beatComp = offline.createDynamicsCompressor();
+  beatComp.threshold.value = -24;
+  beatComp.knee.value = 6;
+  beatComp.ratio.value = 2.5;
+  beatComp.attack.value = 0.003;
+  beatComp.release.value = 0.1;
+
+  const beatGainNode = offline.createGain();
+  beatGainNode.gain.value = params.beatGain;
+
+  beatSrc
+    .connect(beatHpf)
+    .connect(beatLpf)
+    .connect(beatComp)
+    .connect(beatGainNode)
+    .connect(masterLimiter);
   beatSrc.start(0);
 
+  // ── Vocal chain ──────────────────────────────────────────────────────────
   const vocSrc = offline.createBufferSource();
   vocSrc.buffer = vocalBuf;
-  const vocGain = offline.createGain();
-  vocGain.gain.value = 1.0;
-  vocSrc.connect(vocGain).connect(offline.destination);
+
+  const vocHpf = offline.createBiquadFilter();
+  vocHpf.type = "highpass";
+  vocHpf.frequency.value = params.vocalHpf;
+  vocHpf.Q.value = 0.8;
+
+  // Low-shelf warmth cut (reduce mud around 200Hz)
+  const vocMudCut = offline.createBiquadFilter();
+  vocMudCut.type = "lowshelf";
+  vocMudCut.frequency.value = 250;
+  vocMudCut.gain.value = -2;
+
+  // Presence boost
+  const vocPresence = offline.createBiquadFilter();
+  vocPresence.type = "peaking";
+  vocPresence.frequency.value = params.vocalPresenceFreq;
+  vocPresence.Q.value = 1.2;
+  vocPresence.gain.value = params.vocalPresenceGain;
+
+  // De-esser (notch on harsh sibilance)
+  const vocDeesser = offline.createBiquadFilter();
+  vocDeesser.type = "peaking";
+  vocDeesser.frequency.value = params.vocalDeesserFreq;
+  vocDeesser.Q.value = 2.5;
+  vocDeesser.gain.value = params.vocalDeesserGain;
+
+  // Vocal compressor
+  const vocComp = offline.createDynamicsCompressor();
+  vocComp.threshold.value = params.vocalCompThreshold;
+  vocComp.knee.value = 8;
+  vocComp.ratio.value = params.vocalCompRatio;
+  vocComp.attack.value = 0.003;
+  vocComp.release.value = 0.12;
+
+  // Build the EQ chain (not connected to destination yet)
+  vocSrc
+    .connect(vocHpf)
+    .connect(vocMudCut)
+    .connect(vocPresence)
+    .connect(vocDeesser)
+    .connect(vocComp);
+
+  // Dry vocal path
+  const vocDryGain = offline.createGain();
+  vocDryGain.gain.value = params.vocalGain;
+  vocComp.connect(vocDryGain).connect(masterLimiter);
+
+  // Reverb send (parallel)
+  const reverbConv = offline.createConvolver();
+  reverbConv.buffer = createReverbIR(offline, params.reverbDecay);
+
+  const vocWetGain = offline.createGain();
+  vocWetGain.gain.value = params.vocalGain * params.reverbWet;
+
+  vocComp.connect(reverbConv).connect(vocWetGain).connect(masterLimiter);
+
   vocSrc.start(0);
 
   const rendered = await offline.startRendering();

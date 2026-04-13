@@ -135,34 +135,63 @@ export function useUploadVocal() {
 
 export function useMixMusic() {
   const [isPending, setIsPending] = useState(false);
+  const [mixStage, setMixStage] = useState<"idle" | "analyzing" | "mixing">("idle");
   const { toast } = useToast();
 
   const mutate = async (id: string, beatUrl: string | null, onDone?: () => void) => {
     setIsPending(true);
     const project = getMusicProject(id);
+
     try {
       if (beatUrl && project?.vocalUrl) {
+        // Step 1: Ask AI for professional mix parameters
+        setMixStage("analyzing");
+        let params;
+        try {
+          const resp = await fetch("/api/ai/music/mix-params", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              genre: project.genre,
+              composition: project.composition
+                ? {
+                    bpm: project.composition.bpm,
+                    key: project.composition.key,
+                    scale: project.composition.scale,
+                    energy: project.composition.energy,
+                  }
+                : undefined,
+              hasVocals: true,
+            }),
+          });
+          if (resp.ok) params = await resp.json();
+        } catch {
+          // Fall through to defaults
+        }
+
+        // Step 2: Run professional DSP mix with AI params
+        setMixStage("mixing");
         const { mixAudio } = await import("@/lib/beatSynthesizer");
-        const finalMixUrl = await mixAudio(beatUrl, project.vocalUrl);
+        const finalMixUrl = await mixAudio(beatUrl, project.vocalUrl, params ?? undefined);
         updateMusicProject(id, { status: "mixed", finalMixUrl });
       } else {
+        setMixStage("mixing");
         updateMusicProject(id, {
           status: "mixed",
           finalMixUrl: project?.vocalUrl || "",
         });
       }
-      toast({ title: "Mix Complete!", description: "Your final track is ready to play." });
+
+      toast({ title: "Mix Complete!", description: "Your professional master is ready." });
     } catch {
-      updateMusicProject(id, {
-        status: "mixed",
-        finalMixUrl: project?.vocalUrl || "",
-      });
+      updateMusicProject(id, { status: "mixed", finalMixUrl: project?.vocalUrl || "" });
       toast({ title: "Mix Done", description: "Track finalized." });
     } finally {
       setIsPending(false);
+      setMixStage("idle");
       onDone?.();
     }
   };
 
-  return { mutate, isPending };
+  return { mutate, isPending, mixStage };
 }
