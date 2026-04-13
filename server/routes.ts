@@ -186,6 +186,56 @@ export async function registerRoutes(
     }
   });
 
+  // Music composition: returns structured JSON composition plan from Gemini
+  app.post("/api/ai/music/compose", async (req, res) => {
+    try {
+      const { name, genre } = req.body as { name: string; genre: string };
+      if (!name?.trim() || !genre?.trim()) {
+        return res.status(400).json({ error: "name and genre required" });
+      }
+
+      const prompt = `You are a music composition AI. Generate a beat composition plan.
+
+Song: "${name}"
+Genre/Style: "${genre}"
+
+Respond ONLY with valid JSON (no markdown, no explanation):
+{
+  "bpm": <70-180>,
+  "key": "<C/D/E/F/G/A/B with optional # or b>",
+  "scale": "<major or minor>",
+  "chords": ["<4 chord names like Cm, Ab, Eb, Bb>"],
+  "drums": {
+    "kick":    [<step numbers 0-15 in 16-step bar>],
+    "snare":   [<step numbers 0-15>],
+    "hihat":   [<step numbers 0-15>],
+    "openHat": [<step numbers 0-15>]
+  },
+  "bassNotes": ["<8 bass notes like C2, Ab1, Eb2, Bb1>"],
+  "melody":    ["<8 melody notes like C4, Eb4, G4>"],
+  "bars": 8,
+  "energy": "<low|medium|high>"
+}
+
+Genre rules: Trap=bpm 130-160 minor lots of hihat steps. Hip-hop=85-100 boom-bap. Synthwave=100-120 minor lush. EDM=124-132 4-on-floor. Lo-fi=75-90 jazzy. Rock=120-140 driving.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: prompt,
+      });
+
+      let text = response.text || "{}";
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) text = jsonMatch[0];
+
+      const composition = JSON.parse(text);
+      res.json(composition);
+    } catch (error) {
+      console.error("Error in /api/ai/music/compose:", error);
+      res.status(500).json({ error: "Composition failed" });
+    }
+  });
+
   // Film generation: returns generated script text, no DB
   app.post("/api/ai/film/generate", async (req, res) => {
     try {

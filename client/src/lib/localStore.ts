@@ -19,12 +19,29 @@ export interface LocalFilmScript {
   createdAt: string;
 }
 
+export interface MusicComposition {
+  bpm: number;
+  key: string;
+  scale: "major" | "minor";
+  chords: string[];
+  drums: {
+    kick: number[];
+    snare: number[];
+    hihat: number[];
+    openHat?: number[];
+  };
+  bassNotes: string[];
+  melody?: string[];
+  bars: number;
+  energy: "low" | "medium" | "high";
+}
+
 export interface LocalMusicProject {
   id: string;
   name: string;
   genre: string;
   status: "beat_ready" | "vocal_added" | "mixed";
-  beatUrl?: string;
+  composition?: MusicComposition;
   vocalUrl?: string;
   finalMixUrl?: string;
   createdAt: string;

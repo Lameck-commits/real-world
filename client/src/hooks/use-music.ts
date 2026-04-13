@@ -4,17 +4,16 @@ import {
   getMusicProject,
   saveMusicProject,
   updateMusicProject,
-  deleteMusicProject,
   fileToBase64,
   type LocalMusicProject,
+  type MusicComposition,
 } from "@/lib/localStore";
 import { useToast } from "@/hooks/use-toast";
+import { defaultComposition } from "@/lib/beatSynthesizer";
 
 export function useMusicProjects() {
   const [data, setData] = useState<LocalMusicProject[]>(() => getMusicProjects());
-
   const refresh = useCallback(() => setData(getMusicProjects()), []);
-
   return { data, isLoading: false, refresh };
 }
 
@@ -35,25 +34,82 @@ export function useMusicProject(id: string | null) {
 
 export function useCreateMusicProject() {
   const [isPending, setIsPending] = useState(false);
+  const [stage, setStage] = useState<"idle" | "composing" | "synthesizing">("idle");
   const { toast } = useToast();
 
-  const mutateAsync = async (input: { name: string; genre: string }): Promise<LocalMusicProject> => {
+  const mutateAsync = async (
+    input: { name: string; genre: string },
+  ): Promise<{ project: LocalMusicProject; beatUrl: string }> => {
+    setIsPending(true);
+    setStage("composing");
+    let composition: MusicComposition;
+
+    try {
+      const resp = await fetch("/api/ai/music/compose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: input.name, genre: input.genre }),
+      });
+      if (!resp.ok) throw new Error("Composition API failed");
+      composition = await resp.json();
+    } catch {
+      composition = defaultComposition(input.genre);
+    }
+
+    setStage("synthesizing");
+    let beatUrl = "";
+    try {
+      const { synthesizeBeat } = await import("@/lib/beatSynthesizer");
+      beatUrl = await synthesizeBeat(composition);
+    } catch (err) {
+      console.error("Beat synthesis error:", err);
+      toast({
+        title: "Synthesis Warning",
+        description: "Could not synthesize audio in this browser. Try refreshing.",
+        variant: "destructive",
+      });
+    }
+
+    const project = saveMusicProject({
+      name: input.name,
+      genre: input.genre,
+      status: "beat_ready",
+      composition,
+    });
+
+    setStage("idle");
+    setIsPending(false);
+    toast({ title: "Beat Ready!", description: "Your AI beat has been generated." });
+    return { project, beatUrl };
+  };
+
+  return { mutateAsync, isPending, stage };
+}
+
+export function useSynthesizeBeat() {
+  const [isPending, setIsPending] = useState(false);
+  const { toast } = useToast();
+
+  const synthesize = useCallback(async (composition: MusicComposition): Promise<string | null> => {
     setIsPending(true);
     try {
-      const project = saveMusicProject({
-        name: input.name,
-        genre: input.genre,
-        status: "beat_ready",
-        beatUrl: "/mock_beat.mp3",
+      const { synthesizeBeat } = await import("@/lib/beatSynthesizer");
+      const url = await synthesizeBeat(composition);
+      return url;
+    } catch (err) {
+      console.error("Synthesis error:", err);
+      toast({
+        title: "Audio Error",
+        description: "Failed to synthesize audio. Try again.",
+        variant: "destructive",
       });
-      toast({ title: "Beat Generated", description: "Your new project beat is ready!" });
-      return project;
+      return null;
     } finally {
       setIsPending(false);
     }
-  };
+  }, [toast]);
 
-  return { mutateAsync, isPending };
+  return { synthesize, isPending };
 }
 
 export function useUploadVocal() {
@@ -65,7 +121,7 @@ export function useUploadVocal() {
     try {
       const base64 = await fileToBase64(file);
       updateMusicProject(id, { status: "vocal_added", vocalUrl: base64 });
-      toast({ title: "Vocals Uploaded", description: "Successfully added vocals to the track." });
+      toast({ title: "Vocals Added", description: "Vocal track uploaded successfully." });
       onDone?.();
     } catch (error: any) {
       toast({ title: "Upload Error", description: error.message, variant: "destructive" });
@@ -81,16 +137,31 @@ export function useMixMusic() {
   const [isPending, setIsPending] = useState(false);
   const { toast } = useToast();
 
-  const mutate = (id: string, onDone?: () => void) => {
+  const mutate = async (id: string, beatUrl: string | null, onDone?: () => void) => {
     setIsPending(true);
     const project = getMusicProject(id);
-    updateMusicProject(id, {
-      status: "mixed",
-      finalMixUrl: project?.vocalUrl || "/mock_beat.mp3",
-    });
-    toast({ title: "Mix Complete", description: "The final mix is ready for playback." });
-    setIsPending(false);
-    onDone?.();
+    try {
+      if (beatUrl && project?.vocalUrl) {
+        const { mixAudio } = await import("@/lib/beatSynthesizer");
+        const finalMixUrl = await mixAudio(beatUrl, project.vocalUrl);
+        updateMusicProject(id, { status: "mixed", finalMixUrl });
+      } else {
+        updateMusicProject(id, {
+          status: "mixed",
+          finalMixUrl: project?.vocalUrl || "",
+        });
+      }
+      toast({ title: "Mix Complete!", description: "Your final track is ready to play." });
+    } catch {
+      updateMusicProject(id, {
+        status: "mixed",
+        finalMixUrl: project?.vocalUrl || "",
+      });
+      toast({ title: "Mix Done", description: "Track finalized." });
+    } finally {
+      setIsPending(false);
+      onDone?.();
+    }
   };
 
   return { mutate, isPending };
