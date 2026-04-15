@@ -318,6 +318,121 @@ Respond ONLY with valid JSON, no markdown:
     }
   });
 
+  // Create: AI music generation from text prompt (Suno-style)
+  app.post("/api/ai/create/music", async (req, res) => {
+    try {
+      const { prompt, style, mood, withLyrics } = req.body as {
+        prompt: string;
+        style?: string;
+        mood?: string;
+        withLyrics?: boolean;
+      };
+      if (!prompt?.trim()) return res.status(400).json({ error: "prompt required" });
+
+      const lyricsClause = withLyrics
+        ? `  "lyrics": ["<verse line 1>", "<verse line 2>", "<chorus line 1>", "<chorus line 2>", "<verse line 3>", "<verse line 4>"],`
+        : `  "lyrics": [],`;
+
+      const systemPrompt = `You are a music generation AI (like Suno). Convert this user prompt into a detailed music composition plan.
+
+User prompt: "${prompt}"
+Style preference: "${style || "any"}"
+Mood preference: "${mood || "any"}"
+
+Genre detection rules: lo-fi=75-90 jazzy. hip-hop=85-100 boom-bap. trap=130-160 lots hihat. pop=100-120 bright. rock=120-145. synthwave=100-120 minor. edm=124-132 4-on-floor. ambient=60-80 slow. r&b=80-95 smooth. jazz=90-120 swinging.
+
+Respond ONLY with valid JSON, no markdown:
+{
+  "title": "<catchy original track title>",
+  "description": "<2 sentences describing the vibe and sound>",
+  "genre": "<detected genre label>",
+  "bpm": <integer>,
+  "key": "<C/D/E/F/G/A/B with optional # or b>",
+  "scale": "<major or minor>",
+  "chords": ["<4 chord names>"],
+  "drums": {
+    "kick":    [<step numbers 0-15>],
+    "snare":   [<step numbers 0-15>],
+    "hihat":   [<step numbers 0-15>],
+    "openHat": [<step numbers 0-15>]
+  },
+  "bassNotes": ["<8 bass notes like C2, Ab1>"],
+  "melody":    ["<8 melody notes like C4, Eb4>"],
+  "bars": 8,
+  "energy": "<low|medium|high>",
+${lyricsClause}
+}`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: systemPrompt,
+      });
+
+      let text = response.text || "{}";
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) text = jsonMatch[0];
+
+      const result = JSON.parse(text);
+      res.json(result);
+    } catch (error) {
+      console.error("Error in /api/ai/create/music:", error);
+      res.status(500).json({ error: "Music generation failed" });
+    }
+  });
+
+  // Create: AI video storyboard generation from text prompt
+  app.post("/api/ai/create/video", async (req, res) => {
+    try {
+      const { prompt, style } = req.body as {
+        prompt: string;
+        style?: string;
+      };
+      if (!prompt?.trim()) return res.status(400).json({ error: "prompt required" });
+
+      const systemPrompt = `You are an AI film director and video generation AI. Convert this user prompt into a detailed cinematic video storyboard.
+
+User prompt: "${prompt}"
+Visual style: "${style || "cinematic"}"
+
+Respond ONLY with valid JSON, no markdown:
+{
+  "title": "<cinematic video title>",
+  "duration": "<estimated total duration e.g. 1:30>",
+  "concept": "<two-sentence creative concept and visual direction>",
+  "colorPalette": ["<color 1 name>", "<color 2 name>", "<color 3 name>"],
+  "scenes": [
+    {
+      "number": 1,
+      "duration": "<e.g. 0:00-0:12>",
+      "description": "<what visually happens in the scene, 2-3 sentences>",
+      "cameraAngle": "<e.g. Wide establishing shot, slow dolly in>",
+      "lighting": "<e.g. Golden hour, warm backlighting>",
+      "visualNotes": "<specific VFX, color grade, or style notes>"
+    }
+  ],
+  "musicMood": "<suggested music mood for soundtrack>",
+  "productionNotes": "<overall visual direction and production style notes>"
+}
+
+Generate 6-8 scenes. Make descriptions vivid and cinematic.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: systemPrompt,
+      });
+
+      let text = response.text || "{}";
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) text = jsonMatch[0];
+
+      const result = JSON.parse(text);
+      res.json(result);
+    } catch (error) {
+      console.error("Error in /api/ai/create/video:", error);
+      res.status(500).json({ error: "Video generation failed" });
+    }
+  });
+
   // Film generation: returns generated script text, no DB
   app.post("/api/ai/film/generate", async (req, res) => {
     try {

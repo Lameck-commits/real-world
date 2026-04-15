@@ -185,6 +185,100 @@ export function deleteMusicProject(id: string): void {
   localStorage.setItem(MUSIC_KEY, JSON.stringify(all));
 }
 
+// --- Create: AI-generated tracks ---
+const CREATE_MUSIC_KEY = "wempsy_created_tracks";
+
+export interface LocalCreatedTrack {
+  id: string;
+  prompt: string;
+  style: string;
+  mood: string;
+  title: string;
+  description: string;
+  genre: string;
+  lyrics?: string[];
+  composition: MusicComposition;
+  createdAt: string;
+}
+
+export function getCreatedTracks(): LocalCreatedTrack[] {
+  try {
+    return JSON.parse(localStorage.getItem(CREATE_MUSIC_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function saveCreatedTrack(
+  data: Omit<LocalCreatedTrack, "id" | "createdAt">
+): LocalCreatedTrack {
+  const track: LocalCreatedTrack = {
+    id: genId(),
+    createdAt: new Date().toISOString(),
+    ...data,
+  };
+  const all = getCreatedTracks();
+  localStorage.setItem(CREATE_MUSIC_KEY, JSON.stringify([track, ...all]));
+  return track;
+}
+
+export function deleteCreatedTrack(id: string): void {
+  const all = getCreatedTracks().filter((t) => t.id !== id);
+  localStorage.setItem(CREATE_MUSIC_KEY, JSON.stringify(all));
+}
+
+// --- Create: AI video storyboards ---
+const CREATE_VIDEO_KEY = "wempsy_video_storyboards";
+
+export interface VideoScene {
+  number: number;
+  duration: string;
+  description: string;
+  cameraAngle: string;
+  lighting: string;
+  visualNotes: string;
+}
+
+export interface LocalVideoStoryboard {
+  id: string;
+  prompt: string;
+  style: string;
+  title: string;
+  duration: string;
+  concept: string;
+  colorPalette: string[];
+  scenes: VideoScene[];
+  musicMood: string;
+  productionNotes: string;
+  createdAt: string;
+}
+
+export function getVideoStoryboards(): LocalVideoStoryboard[] {
+  try {
+    return JSON.parse(localStorage.getItem(CREATE_VIDEO_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function saveVideoStoryboard(
+  data: Omit<LocalVideoStoryboard, "id" | "createdAt">
+): LocalVideoStoryboard {
+  const board: LocalVideoStoryboard = {
+    id: genId(),
+    createdAt: new Date().toISOString(),
+    ...data,
+  };
+  const all = getVideoStoryboards();
+  localStorage.setItem(CREATE_VIDEO_KEY, JSON.stringify([board, ...all]));
+  return board;
+}
+
+export function deleteVideoStoryboard(id: string): void {
+  const all = getVideoStoryboards().filter((b) => b.id !== id);
+  localStorage.setItem(CREATE_VIDEO_KEY, JSON.stringify(all));
+}
+
 export function fileToBase64(file: File | Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

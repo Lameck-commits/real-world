@@ -1,13 +1,14 @@
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Film, Music, ChevronLeft, Settings, Palette, LogOut, User } from "lucide-react";
+import { MessageSquare, Film, Music, ChevronLeft, Settings, Palette, LogOut, User, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactNode, useState, createContext, useContext, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 
 const navItems = [
-  { id: "chat", icon: MessageSquare, label: "General AI", path: "/chat", color: "text-primary" },
-  { id: "film", icon: Film, label: "Film Studio", path: "/film", color: "text-secondary" },
-  { id: "music", icon: Music, label: "Music Lab", path: "/music", color: "text-accent" },
+  { id: "chat",   icon: MessageSquare, label: "General AI",  path: "/chat",   color: "text-primary" },
+  { id: "film",   icon: Film,          label: "Film Studio", path: "/film",   color: "text-secondary" },
+  { id: "music",  icon: Music,         label: "Music Lab",   path: "/music",  color: "text-accent" },
+  { id: "create", icon: Sparkles,      label: "Create",      path: "/create", color: "text-orange-400" },
 ];
 
 type ThemeColor = "cyan" | "purple" | "blue" | "green" | "red";

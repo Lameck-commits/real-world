@@ -11,6 +11,7 @@ import NotFound from "@/pages/not-found";
 import ChatPage from "./pages/chat";
 import FilmPage from "./pages/film";
 import MusicPage from "./pages/music";
+import CreatePage from "./pages/create";
 import AuthPage from "./pages/auth";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
@@ -58,6 +59,7 @@ function Router() {
       <Route path="/chat" component={() => <ProtectedRoute component={ChatPage} />} />
       <Route path="/film" component={() => <ProtectedRoute component={FilmPage} />} />
       <Route path="/music" component={() => <ProtectedRoute component={MusicPage} />} />
+      <Route path="/create" component={() => <ProtectedRoute component={CreatePage} />} />
 
       <Route component={NotFound} />
     </Switch>
