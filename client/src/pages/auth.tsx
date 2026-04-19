@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
-import { Eye, EyeOff, Loader2, Zap, CheckCircle2, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 
 
 type Mode = "login" | "signup";
@@ -79,9 +79,11 @@ export default function AuthPage() {
           animate={{ opacity: 1, y: 0 }}
           className="flex items-center justify-center gap-3 mb-8"
         >
-          <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center shadow-[0_0_20px_hsla(var(--primary)/0.3)]">
-            <Zap className="w-5 h-5 text-primary fill-primary" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="Wempsy AI"
+            className="w-12 h-12 rounded-xl object-cover shadow-[0_0_24px_hsla(var(--primary)/0.5)]"
+          />
           <span className="font-display text-2xl font-bold tracking-wider text-foreground">
             WEMPSY<span className="text-primary">AI</span>
           </span>
