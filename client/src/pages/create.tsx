@@ -19,7 +19,7 @@ const MUSIC_STYLES = ["Lo-fi", "Hip-hop", "Trap", "Pop", "Rock", "Synthwave", "E
 const MUSIC_MOODS  = ["Chill", "Energetic", "Dark", "Uplifting", "Melancholic", "Dreamy", "Aggressive", "Romantic"];
 const VIDEO_STYLES = ["Cinematic", "Animation", "Documentary", "Music Video", "Horror", "Sci-Fi", "Nature", "Fantasy", "Noir"];
 
-type MusicStage = "idle" | "composing" | "synthesizing";
+type MusicStage = "idle" | "generating" | "synthesizing";
 type VideoStage = "idle" | "generating";
 
 // ── Music generation hook ─────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ function useMusicGeneration() {
     mood: string,
     withLyrics: boolean,
   ) => {
-    setStage("composing");
+    setStage("generating");
     let result: any;
     try {
       const resp = await fetch("/api/ai/create/music", {
@@ -71,13 +71,18 @@ function useMusicGeneration() {
       energy: result.energy,
     };
 
-    setStage("synthesizing");
-    let beatUrl = "";
-    try {
-      const { synthesizeBeat } = await import("@/lib/beatSynthesizer");
-      beatUrl = await synthesizeBeat(composition);
-    } catch (err) {
-      console.error("Synthesis error:", err);
+    // If MusicGen returned real audio, use it directly — skip Tone.js synthesis
+    let audioUrl: string = result.audio || "";
+
+    if (!audioUrl) {
+      // Fallback: synthesize with Tone.js
+      setStage("synthesizing");
+      try {
+        const { synthesizeBeat } = await import("@/lib/beatSynthesizer");
+        audioUrl = await synthesizeBeat(composition);
+      } catch (err) {
+        console.error("Synthesis fallback error:", err);
+      }
     }
 
     const track = saveCreatedTrack({
@@ -91,11 +96,12 @@ function useMusicGeneration() {
       composition,
     });
 
-    if (beatUrl) setBeatUrls((prev) => ({ ...prev, [track.id]: beatUrl }));
+    if (audioUrl) setBeatUrls((prev) => ({ ...prev, [track.id]: audioUrl }));
     refresh();
     setStage("idle");
-    toast({ title: "Track Ready!", description: `"${track.title}" has been generated.` });
-    return { track, beatUrl };
+    const source = result.audio ? "AI Music generated" : "Beat synthesized";
+    toast({ title: "Track Ready!", description: `${source}: "${track.title}"` });
+    return { track, audioUrl };
   };
 
   const remove = (id: string) => {
@@ -451,7 +457,7 @@ export default function CreatePage() {
   };
 
   const musicStageLabel: Record<string, string> = {
-    composing: "Composing with AI…",
+    generating: "Generating with AI…",
     synthesizing: "Synthesizing beat…",
     idle: "",
   };
@@ -584,23 +590,32 @@ export default function CreatePage() {
                           exit={{ opacity: 0, height: 0 }}
                           className="overflow-hidden space-y-2"
                         >
-                          {(["composing", "synthesizing"] as const).map((s, i) => (
-                            <div key={s} className={`flex items-center gap-3 transition-opacity ${music.stage === s ? "opacity-100" : music.stage === "synthesizing" && i === 0 ? "opacity-40" : "opacity-30"}`}>
-                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${music.stage === s ? "border-orange-400" : music.stage === "synthesizing" && i === 0 ? "border-green-400 bg-green-400/20" : "border-white/20"}`}>
-                                {music.stage === "synthesizing" && i === 0 ? <Zap className="w-2.5 h-2.5 text-green-400" /> : music.stage === s ? <Loader2 className="w-2.5 h-2.5 text-orange-400 animate-spin" /> : null}
-                              </div>
-                              <span className="text-xs text-muted-foreground">{s === "composing" ? "Composing with AI" : "Synthesizing audio with Tone.js"}</span>
-                              {music.stage === s && (
-                                <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
-                                  <motion.div
-                                    className="h-full bg-gradient-to-r from-orange-400 to-rose-400"
-                                    animate={{ x: ["-100%", "100%"] }}
-                                    transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
-                                  />
+                          {(["generating", "synthesizing"] as const).map((s, i) => {
+                            const isActive  = music.stage === s;
+                            const isDone    = music.stage === "synthesizing" && i === 0;
+                            const label     = s === "generating"
+                              ? "Generating music with AI (may take up to 60 s)"
+                              : "Synthesizing fallback beat…";
+                            return (
+                              <div key={s} className={`flex items-center gap-3 transition-opacity ${isActive ? "opacity-100" : isDone ? "opacity-40" : "opacity-30"}`}>
+                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isActive ? "border-orange-400" : isDone ? "border-green-400 bg-green-400/20" : "border-white/20"}`}>
+                                  {isDone    ? <Zap className="w-2.5 h-2.5 text-green-400" />
+                                  : isActive ? <Loader2 className="w-2.5 h-2.5 text-orange-400 animate-spin" />
+                                  : null}
                                 </div>
-                              )}
-                            </div>
-                          ))}
+                                <span className="text-xs text-muted-foreground">{label}</span>
+                                {isActive && (
+                                  <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
+                                    <motion.div
+                                      className="h-full bg-gradient-to-r from-orange-400 to-rose-400"
+                                      animate={{ x: ["-100%", "100%"] }}
+                                      transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </motion.div>
                       )}
                     </AnimatePresence>

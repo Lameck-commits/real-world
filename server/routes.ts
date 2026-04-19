@@ -20,6 +20,61 @@ const ai = new GoogleGenAI({
   },
 });
 
+// ── HuggingFace MusicGen integration ─────────────────────────────────────────
+// Calls facebook/musicgen-small (or medium if HF_MODEL env is set).
+// Retries automatically while the model is loading (HTTP 503).
+async function callMusicGen(prompt: string): Promise<string | null> {
+  const model = process.env.HF_MODEL || "facebook/musicgen-small";
+  const url = `https://api-inference.huggingface.co/models/${model}`;
+  const token = process.env.HF_TOKEN;
+
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  // ~1000 tokens ≈ 20 seconds of audio at 50 Hz token rate
+  const body = JSON.stringify({
+    inputs: prompt,
+    parameters: { max_new_tokens: 1000 },
+  });
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90_000);
+
+      const resp = await fetch(url, { method: "POST", headers, body, signal: controller.signal });
+      clearTimeout(timer);
+
+      if (resp.ok) {
+        const arrayBuf = await resp.arrayBuffer();
+        const b64 = Buffer.from(arrayBuf).toString("base64");
+        // Detect content type from response header (flac or wav)
+        const ct = resp.headers.get("content-type") || "audio/flac";
+        return `data:${ct};base64,${b64}`;
+      }
+
+      if (resp.status === 503) {
+        let wait = 20_000;
+        try {
+          const j = await resp.json() as { estimated_time?: number };
+          wait = Math.min((j.estimated_time ?? 20) * 1000, 45_000);
+        } catch { /* ignore */ }
+        console.log(`[MusicGen] Model loading, waiting ${Math.round(wait / 1000)}s (attempt ${attempt + 1}/4)`);
+        await new Promise((r) => setTimeout(r, wait));
+        continue;
+      }
+
+      const errText = await resp.text().catch(() => resp.status.toString());
+      console.error(`[MusicGen] Error ${resp.status}:`, errText);
+      break;
+    } catch (err) {
+      console.error(`[MusicGen] Fetch error (attempt ${attempt + 1}):`, err);
+      break;
+    }
+  }
+  return null;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -363,16 +418,33 @@ Respond ONLY with valid JSON, no markdown:
 ${lyricsClause}
 }`;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: systemPrompt,
-      });
+      // Build a descriptive MusicGen prompt in parallel with Gemini metadata
+      const musicGenPrompt = [
+        style, mood,
+        "music",
+        prompt,
+      ].filter(Boolean).join(", ");
 
-      let text = response.text || "{}";
+      // Run Gemini (metadata) and MusicGen (real audio) in parallel
+      const [geminiResponse, audioDataUrl] = await Promise.all([
+        ai.models.generateContent({ model: "gemini-2.5-flash", contents: systemPrompt }),
+        callMusicGen(musicGenPrompt),
+      ]);
+
+      let text = geminiResponse.text || "{}";
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (jsonMatch) text = jsonMatch[0];
 
       const result = JSON.parse(text);
+
+      // Attach real audio if MusicGen succeeded
+      if (audioDataUrl) {
+        result.audio = audioDataUrl;
+        console.log("[MusicGen] Audio generated successfully for:", prompt.slice(0, 50));
+      } else {
+        console.log("[MusicGen] Audio unavailable, client will fall back to synthesis.");
+      }
+
       res.json(result);
     } catch (error) {
       console.error("Error in /api/ai/create/music:", error);
