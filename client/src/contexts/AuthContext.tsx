@@ -20,21 +20,39 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const storageKey = "wempsy-auth-user";
+
+  const saveUser = useCallback((nextUser: AuthUser | null) => {
+    setUser(nextUser);
+    if (nextUser) {
+      localStorage.setItem(storageKey, JSON.stringify(nextUser));
+    } else {
+      localStorage.removeItem(storageKey);
+    }
+  }, []);
 
   const refreshUser = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me");
       if (res.ok) {
-        setUser(await res.json());
+        saveUser(await res.json());
       } else {
-        setUser(null);
+        saveUser(null);
       }
     } catch {
-      setUser(null);
+      saveUser(null);
     }
-  }, []);
+  }, [saveUser]);
 
   useEffect(() => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        setUser(JSON.parse(stored));
+      }
+    } catch {
+      localStorage.removeItem(storageKey);
+    }
     refreshUser().finally(() => setIsLoading(false));
   }, [refreshUser]);
 
@@ -46,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Login failed");
-    setUser(data);
+    saveUser(data);
   };
 
   const register = async (fullName: string, email: string, password: string, confirmPassword: string) => {
@@ -57,12 +75,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Registration failed");
-    setUser(data);
+    saveUser(data);
   };
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
+    saveUser(null);
   };
 
   return (
