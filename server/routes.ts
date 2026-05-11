@@ -488,16 +488,36 @@ Respond ONLY with valid JSON, no markdown:
 
 Generate 6-8 scenes. Make descriptions vivid and cinematic.`;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: systemPrompt,
-      });
+      // Run storyboard generation and cover image generation in parallel
+      const [storyboardResponse, coverImage] = await Promise.all([
+        ai.models.generateContent({ model: "gemini-2.5-flash", contents: systemPrompt }),
+        (async (): Promise<string | null> => {
+          try {
+            const imgResp = await ai.models.generateContent({
+              model: "gemini-2.0-flash-exp-image-generation",
+              contents: `${style || "cinematic"} film still, professional cinematography: ${prompt.slice(0, 250)}. Dramatic lighting, photorealistic, high resolution.`,
+              config: { responseModalities: ["TEXT", "IMAGE"] } as any,
+            });
+            const candidates = (imgResp as any).candidates || [];
+            const parts: any[] = candidates[0]?.content?.parts || [];
+            const imgPart = parts.find((p: any) => p.inlineData);
+            if (imgPart?.inlineData) {
+              console.log("[VideoGen] Cover image generated for:", prompt.slice(0, 50));
+              return `data:${imgPart.inlineData.mimeType};base64,${imgPart.inlineData.data}`;
+            }
+          } catch (err) {
+            console.log("[VideoGen] Image gen unavailable:", err instanceof Error ? err.message : "error");
+          }
+          return null;
+        })(),
+      ]);
 
-      let text = response.text || "{}";
+      let text = storyboardResponse.text || "{}";
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (jsonMatch) text = jsonMatch[0];
 
       const result = JSON.parse(text);
+      if (coverImage) result.coverImage = coverImage;
       res.json(result);
     } catch (error) {
       console.error("Error in /api/ai/create/video:", error);

@@ -3,7 +3,7 @@ import { useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles, Music2, Video, Loader2, Play, Pause, Trash2,
-  ChevronDown, ChevronUp, Mic2, Camera, Zap, FileText, Plus
+  ChevronDown, ChevronUp, Mic2, Camera, Zap, FileText, ImageIcon
 } from "lucide-react";
 import {
   getCreatedTracks, saveCreatedTrack, deleteCreatedTrack,
@@ -75,7 +75,6 @@ function useMusicGeneration() {
     let audioUrl: string = result.audio || "";
 
     if (!audioUrl) {
-      // Fallback: synthesize with Tone.js
       setStage("synthesizing");
       try {
         const { synthesizeBeat } = await import("@/lib/beatSynthesizer");
@@ -99,13 +98,14 @@ function useMusicGeneration() {
     if (audioUrl) setBeatUrls((prev) => ({ ...prev, [track.id]: audioUrl }));
     refresh();
     setStage("idle");
-    const source = result.audio ? "AI Music generated" : "Beat synthesized";
-    toast({ title: "Track Ready!", description: `${source}: "${track.title}"` });
+    const isAI = result.audio ? "AI audio generated" : "Beat synthesized";
+    toast({ title: "Track Ready!", description: `${isAI}: "${track.title}"` });
     return { track, audioUrl };
   };
 
   const remove = (id: string) => {
     deleteCreatedTrack(id);
+    setBeatUrls((prev) => { const n = { ...prev }; delete n[id]; return n; });
     refresh();
   };
 
@@ -117,6 +117,7 @@ function useMusicGeneration() {
 function useVideoGeneration() {
   const [stage, setStage] = useState<VideoStage>("idle");
   const [storyboards, setStoryboards] = useState<LocalVideoStoryboard[]>(() => getVideoStoryboards());
+  const [coverImages, setCoverImages] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
   const refresh = useCallback(() => setStoryboards(getVideoStoryboards()), []);
@@ -159,17 +160,24 @@ function useVideoGeneration() {
       productionNotes: result.productionNotes || "",
     });
 
+    // Store AI-generated cover image in state (not localStorage — too large)
+    if (result.coverImage) {
+      setCoverImages((prev) => ({ ...prev, [board.id]: result.coverImage }));
+    }
+
     refresh();
     setStage("idle");
-    toast({ title: "Storyboard Ready!", description: `"${board.title}" storyboard generated.` });
+    const hasImage = result.coverImage ? " with AI visual" : "";
+    toast({ title: "Storyboard Ready!", description: `"${board.title}" generated${hasImage}.` });
   };
 
   const remove = (id: string) => {
     deleteVideoStoryboard(id);
+    setCoverImages((prev) => { const n = { ...prev }; delete n[id]; return n; });
     refresh();
   };
 
-  return { stage, storyboards, generate, remove };
+  return { stage, storyboards, coverImages, generate, remove };
 }
 
 // ── Chip selector ─────────────────────────────────────────────────────────────
@@ -185,6 +193,7 @@ function Chips({ options, value, onChange, color }: {
       {options.map((o) => (
         <button
           key={o}
+          type="button"
           onClick={() => onChange(value === o ? "" : o)}
           className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${
             value === o
@@ -204,17 +213,17 @@ function Chips({ options, value, onChange, color }: {
 function TrackCard({
   track,
   beatUrl,
-  onPlay,
   onRemove,
 }: {
   track: LocalCreatedTrack;
   beatUrl?: string;
-  onPlay?: (url: string) => void;
   onRemove: () => void;
 }) {
   const [showLyrics, setShowLyrics] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
+
+  const isAIAudio = beatUrl?.startsWith("data:audio");
 
   const togglePlay = () => {
     if (!audioRef.current) return;
@@ -243,6 +252,15 @@ function TrackCard({
             )}
             {track.mood && (
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-muted-foreground border border-white/10">{track.mood}</span>
+            )}
+            {beatUrl && (
+              <span className={`text-[10px] px-2 py-0.5 rounded-full border font-display tracking-wider uppercase ${
+                isAIAudio
+                  ? "bg-green-400/10 text-green-400 border-green-400/20"
+                  : "bg-white/5 text-muted-foreground border-white/10"
+              }`}>
+                {isAIAudio ? "✦ AI Audio" : "Synthesized"}
+              </span>
             )}
           </div>
         </div>
@@ -281,7 +299,7 @@ function TrackCard({
 
       {!beatUrl && (
         <div className="mt-3 h-8 rounded-lg bg-white/5 flex items-center justify-center">
-          <span className="text-xs text-muted-foreground">Beat synthesizing on first play…</span>
+          <span className="text-xs text-muted-foreground">Audio generates on play…</span>
         </div>
       )}
 
@@ -312,9 +330,11 @@ function TrackCard({
 function StoryboardCard({
   board,
   onRemove,
+  coverImage,
 }: {
   board: LocalVideoStoryboard;
   onRemove: () => void;
+  coverImage?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -325,6 +345,24 @@ function StoryboardCard({
       className="glass-panel rounded-xl border border-white/5 hover:border-violet-400/20 transition-all overflow-hidden"
       data-testid={`storyboard-card-${board.id}`}
     >
+      {/* AI-generated cover image banner */}
+      {coverImage && (
+        <div className="relative w-full h-40 sm:h-48 overflow-hidden">
+          <img
+            src={coverImage}
+            alt={board.title}
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-background/90" />
+          <div className="absolute bottom-2 left-3 flex items-center gap-1.5">
+            <ImageIcon className="w-3 h-3 text-violet-300" />
+            <span className="text-[9px] px-2 py-0.5 rounded-full bg-violet-500/70 text-white font-display tracking-widest uppercase backdrop-blur-sm border border-violet-400/30">
+              AI Visual
+            </span>
+          </div>
+        </div>
+      )}
+
       <div className="p-4">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center shrink-0">
@@ -359,7 +397,7 @@ function StoryboardCard({
 
         {/* Color palette */}
         {board.colorPalette?.length > 0 && (
-          <div className="flex items-center gap-2 mt-3">
+          <div className="flex items-center gap-2 mt-3 flex-wrap">
             <span className="text-[10px] text-muted-foreground">Palette:</span>
             {board.colorPalette.map((c) => (
               <span key={c} className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-foreground border border-white/10">{c}</span>
@@ -467,30 +505,30 @@ export default function CreatePage() {
       <div className="flex-1 flex flex-col h-full overflow-y-auto scrollbar-hidden">
 
         {/* Header */}
-        <div className="px-6 pt-16 pb-6">
+        <div className="px-4 md:px-6 pt-16 pb-4 md:pb-6">
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl bg-orange-400/10 border border-orange-400/20 flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-orange-400" />
             </div>
             <div>
-              <h1 className="text-3xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-rose-400 to-violet-400">
+              <h1 className="text-2xl md:text-3xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-rose-400 to-violet-400">
                 Create
               </h1>
               <p className="text-xs text-muted-foreground font-display tracking-widest uppercase">AI Generative Studio</p>
             </div>
           </div>
-          <p className="text-sm text-muted-foreground max-w-xl mt-3">
-            Generate full music tracks from text descriptions, or create cinematic video storyboards — all powered by AI.
+          <p className="text-sm text-muted-foreground max-w-xl mt-2 md:mt-3">
+            Generate full music tracks or cinematic video visuals — all powered by AI.
           </p>
         </div>
 
         {/* Tabs */}
-        <div className="px-6 mb-6">
-          <div className="inline-flex rounded-xl bg-white/5 border border-white/10 p-1 gap-1">
+        <div className="px-4 md:px-6 mb-4 md:mb-6">
+          <div className="inline-flex rounded-xl bg-white/5 border border-white/10 p-1 gap-1 w-full sm:w-auto">
             <button
               onClick={() => setTab("music")}
               data-testid="tab-music"
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 md:px-5 py-2.5 rounded-lg text-sm font-medium transition-all ${
                 tab === "music"
                   ? "bg-orange-400/15 text-orange-400 border border-orange-400/30 shadow-[0_0_12px_rgba(251,146,60,0.2)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -502,7 +540,7 @@ export default function CreatePage() {
             <button
               onClick={() => setTab("video")}
               data-testid="tab-video"
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 md:px-5 py-2.5 rounded-lg text-sm font-medium transition-all ${
                 tab === "video"
                   ? "bg-violet-500/15 text-violet-400 border border-violet-500/30 shadow-[0_0_12px_rgba(139,92,246,0.2)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -514,7 +552,7 @@ export default function CreatePage() {
           </div>
         </div>
 
-        <div className="px-6 pb-10 flex flex-col gap-6">
+        <div className="px-4 md:px-6 pb-10 flex flex-col gap-6">
           <AnimatePresence mode="wait">
 
             {/* ── Music Tab ── */}
@@ -527,14 +565,14 @@ export default function CreatePage() {
                 className="flex flex-col gap-6"
               >
                 {/* Generator card */}
-                <div className="glass-panel rounded-2xl p-6 border border-orange-400/10 relative overflow-hidden">
+                <div className="glass-panel rounded-2xl p-4 md:p-6 border border-orange-400/10 relative overflow-hidden">
                   <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-orange-400 via-rose-400 to-transparent" />
 
-                  <h2 className="font-display tracking-widest uppercase text-sm text-orange-400 flex items-center gap-2 mb-5">
+                  <h2 className="font-display tracking-widest uppercase text-sm text-orange-400 flex items-center gap-2 mb-4 md:mb-5">
                     <Mic2 className="w-4 h-4" /> Describe Your Music
                   </h2>
 
-                  <form onSubmit={handleGenerateMusic} className="flex flex-col gap-5">
+                  <form onSubmit={handleGenerateMusic} className="flex flex-col gap-4 md:gap-5">
                     <textarea
                       value={musicPrompt}
                       onChange={(e) => setMusicPrompt(e.target.value)}
@@ -555,7 +593,7 @@ export default function CreatePage() {
                       <Chips options={MUSIC_MOODS} value={musicMood} onChange={setMusicMood} color="text-rose-400" />
                     </div>
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <label className="flex items-center gap-3 cursor-pointer select-none">
                         <div
                           onClick={() => setWithLyrics(!withLyrics)}
@@ -571,7 +609,7 @@ export default function CreatePage() {
                         type="submit"
                         disabled={!musicPrompt.trim() || musicBusy}
                         data-testid="button-generate-music"
-                        className="flex items-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-display font-bold text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(251,146,60,0.3)] hover:shadow-[0_0_30px_rgba(251,146,60,0.5)] hover:scale-105 transition-all disabled:opacity-40 disabled:hover:scale-100"
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-display font-bold text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(251,146,60,0.3)] hover:shadow-[0_0_30px_rgba(251,146,60,0.5)] hover:scale-105 transition-all disabled:opacity-40 disabled:hover:scale-100"
                       >
                         {musicBusy ? (
                           <><Loader2 className="w-4 h-4 animate-spin" />{musicStageLabel[music.stage]}</>
@@ -594,7 +632,7 @@ export default function CreatePage() {
                             const isActive  = music.stage === s;
                             const isDone    = music.stage === "synthesizing" && i === 0;
                             const label     = s === "generating"
-                              ? "Generating music with AI (may take up to 60 s)"
+                              ? "Generating AI music (may take up to 60 s)"
                               : "Synthesizing fallback beat…";
                             return (
                               <div key={s} className={`flex items-center gap-3 transition-opacity ${isActive ? "opacity-100" : isDone ? "opacity-40" : "opacity-30"}`}>
@@ -642,7 +680,7 @@ export default function CreatePage() {
                 )}
 
                 {music.tracks.length === 0 && !musicBusy && (
-                  <div className="text-center py-16 text-muted-foreground">
+                  <div className="text-center py-12 md:py-16 text-muted-foreground">
                     <Music2 className="w-12 h-12 mx-auto mb-3 opacity-10" />
                     <p className="font-display tracking-widest uppercase text-xs">Describe a track above to get started</p>
                   </div>
@@ -660,17 +698,17 @@ export default function CreatePage() {
                 className="flex flex-col gap-6"
               >
                 {/* Generator card */}
-                <div className="glass-panel rounded-2xl p-6 border border-violet-500/10 relative overflow-hidden">
+                <div className="glass-panel rounded-2xl p-4 md:p-6 border border-violet-500/10 relative overflow-hidden">
                   <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-violet-500 via-purple-400 to-transparent" />
 
                   <h2 className="font-display tracking-widest uppercase text-sm text-violet-400 flex items-center gap-2 mb-1">
                     <Camera className="w-4 h-4" /> Describe Your Video
                   </h2>
-                  <p className="text-xs text-muted-foreground mb-5">
-                    AI generates a full cinematic storyboard — scenes, camera angles, lighting, and visual direction.
+                  <p className="text-xs text-muted-foreground mb-4 md:mb-5">
+                    AI generates a real cinematic scene image plus a full storyboard with scenes, camera angles, and visual direction.
                   </p>
 
-                  <form onSubmit={handleGenerateVideo} className="flex flex-col gap-5">
+                  <form onSubmit={handleGenerateVideo} className="flex flex-col gap-4 md:gap-5">
                     <textarea
                       value={videoPrompt}
                       onChange={(e) => setVideoPrompt(e.target.value)}
@@ -691,10 +729,10 @@ export default function CreatePage() {
                         type="submit"
                         disabled={!videoPrompt.trim() || videoBusy}
                         data-testid="button-generate-video"
-                        className="flex items-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 text-white font-display font-bold text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(139,92,246,0.3)] hover:shadow-[0_0_30px_rgba(139,92,246,0.5)] hover:scale-105 transition-all disabled:opacity-40 disabled:hover:scale-100"
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-500 text-white font-display font-bold text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(139,92,246,0.3)] hover:shadow-[0_0_30px_rgba(139,92,246,0.5)] hover:scale-105 transition-all disabled:opacity-40 disabled:hover:scale-100"
                       >
                         {videoBusy ? (
-                          <><Loader2 className="w-4 h-4 animate-spin" />Generating storyboard…</>
+                          <><Loader2 className="w-4 h-4 animate-spin" />Generating visuals…</>
                         ) : (
                           <><Sparkles className="w-4 h-4" />Generate</>
                         )}
@@ -709,16 +747,23 @@ export default function CreatePage() {
                           exit={{ opacity: 0, height: 0 }}
                           className="overflow-hidden"
                         >
-                          <div className="flex items-center gap-3">
-                            <Loader2 className="w-4 h-4 text-violet-400 animate-spin shrink-0" />
-                            <span className="text-xs text-muted-foreground">AI is writing your storyboard…</span>
-                            <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
-                              <motion.div
-                                className="h-full bg-gradient-to-r from-violet-500 to-purple-400"
-                                animate={{ x: ["-100%", "100%"] }}
-                                transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
-                              />
-                            </div>
+                          <div className="space-y-2">
+                            {[
+                              { label: "Writing storyboard with AI…", color: "from-violet-500 to-purple-400" },
+                              { label: "Generating scene visual with AI…", color: "from-violet-400 to-pink-400" },
+                            ].map(({ label, color }, i) => (
+                              <div key={i} className="flex items-center gap-3">
+                                <Loader2 className="w-4 h-4 text-violet-400 animate-spin shrink-0" />
+                                <span className="text-xs text-muted-foreground">{label}</span>
+                                <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
+                                  <motion.div
+                                    className={`h-full bg-gradient-to-r ${color}`}
+                                    animate={{ x: ["-100%", "100%"] }}
+                                    transition={{ repeat: Infinity, duration: 1.4 + i * 0.3, ease: "linear" }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         </motion.div>
                       )}
@@ -737,6 +782,7 @@ export default function CreatePage() {
                         <StoryboardCard
                           key={board.id}
                           board={board}
+                          coverImage={video.coverImages[board.id]}
                           onRemove={() => video.remove(board.id)}
                         />
                       ))}
@@ -745,9 +791,9 @@ export default function CreatePage() {
                 )}
 
                 {video.storyboards.length === 0 && !videoBusy && (
-                  <div className="text-center py-16 text-muted-foreground">
+                  <div className="text-center py-12 md:py-16 text-muted-foreground">
                     <Video className="w-12 h-12 mx-auto mb-3 opacity-10" />
-                    <p className="font-display tracking-widest uppercase text-xs">Describe a video above to generate a storyboard</p>
+                    <p className="font-display tracking-widest uppercase text-xs">Describe a video above to generate visuals</p>
                   </div>
                 )}
               </motion.div>
