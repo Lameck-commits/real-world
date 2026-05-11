@@ -418,18 +418,13 @@ Respond ONLY with valid JSON, no markdown:
 ${lyricsClause}
 }`;
 
-      // Build a descriptive MusicGen prompt in parallel with Gemini metadata
-      const musicGenPrompt = [
-        style, mood,
-        "music",
-        prompt,
-      ].filter(Boolean).join(", ");
-
-      // Run Gemini (metadata) and MusicGen (real audio) in parallel
-      const [geminiResponse, audioDataUrl] = await Promise.all([
-        ai.models.generateContent({ model: "gemini-2.5-flash", contents: systemPrompt }),
-        callMusicGen(musicGenPrompt),
-      ]);
+      // Gemini generates the full metadata + lyrics
+      // Audio generation (MusicGen + Bark) is handled client-side to avoid
+      // server-side network proxy issues in the Replit environment
+      const geminiResponse = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: systemPrompt,
+      });
 
       let text = geminiResponse.text || "{}";
       const jsonMatch = text.match(/\{[\s\S]*\}/);
@@ -437,13 +432,10 @@ ${lyricsClause}
 
       const result = JSON.parse(text);
 
-      // Attach real audio if MusicGen succeeded
-      if (audioDataUrl) {
-        result.audio = audioDataUrl;
-        console.log("[MusicGen] Audio generated successfully for:", prompt.slice(0, 50));
-      } else {
-        console.log("[MusicGen] Audio unavailable, client will fall back to synthesis.");
-      }
+      // Also return a ready-made MusicGen prompt the client can use directly
+      result.musicGenPrompt = [style, mood, "music", prompt]
+        .filter(Boolean)
+        .join(", ");
 
       res.json(result);
     } catch (error) {
