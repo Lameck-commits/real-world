@@ -117,7 +117,7 @@ export default function ChatPage() {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden min-h-[100px] max-h-[300px]">
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden">
         {conversations?.map(conv => (
           <div
             key={conv.id}

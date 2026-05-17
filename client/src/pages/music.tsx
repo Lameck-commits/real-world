@@ -127,7 +127,7 @@ export default function MusicPage() {
           <Plus className="w-3.5 h-3.5" />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden max-h-[300px]">
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden">
         {projects?.map((project) => (
           <div
             key={project.id}

@@ -59,7 +59,7 @@ export default function FilmPage() {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden max-h-[300px]">
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden">
         {scripts?.map(script => (
           <div
             key={script.id}
