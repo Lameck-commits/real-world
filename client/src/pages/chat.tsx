@@ -1,9 +1,15 @@
 import { SidebarLayout, useSidebar } from "@/components/layout/SidebarLayout";
-import { useConversations, useConversation, useCreateConversation, useDeleteConversation, useChatStream } from "@/hooks/use-chat";
+import {
+  useConversations,
+  useConversation,
+  useCreateConversation,
+  useDeleteConversation,
+  useChatStream,
+} from "@/hooks/use-chat";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { Plus, Trash2, Send, Bot, User, Loader2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { Plus, Trash2, Send, Bot, User, Loader2, MessageSquare, Sparkles } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 export default function ChatPage() {
   const convsHook = useConversations();
@@ -25,6 +31,7 @@ export default function ChatPage() {
 
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (conversations?.length && !activeId) {
@@ -35,6 +42,14 @@ export default function ChatPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeConv?.messages, streamedContent]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 120) + "px";
+  }, [input]);
 
   const handleCreate = async () => {
     const newConv = await createConvMutation.mutateAsync("New AI Session");
@@ -62,50 +77,17 @@ export default function ChatPage() {
     setInput("");
   };
 
-  const SessionsFooter = (
-    <div className="glass-panel border border-white/5 rounded-xl flex flex-col overflow-hidden lg:hidden mb-4">
-      <div className="p-3 border-b border-white/5 flex items-center justify-between bg-white/5">
-        <h2 className="font-display font-semibold text-sm">Sessions</h2>
-        <button
-          onClick={handleCreate}
-          disabled={createConvMutation.isPending}
-          className="p-1.5 rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-          data-testid="button-create-session-mobile"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
-      </div>
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend(e as any);
+    }
+  };
 
-      <div className="max-h-48 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden">
-        {conversations?.map(conv => (
-          <div
-            key={conv.id}
-            onClick={() => handleSelectSession(conv.id)}
-            data-testid={`session-item-${conv.id}`}
-            className={`
-              flex items-center justify-between p-2 rounded-md cursor-pointer transition-all group
-              ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
-            `}
-          >
-            <div className="truncate flex-1">
-              <p className="text-xs font-medium truncate text-foreground">{conv.title}</p>
-            </div>
-            <button
-              onClick={(e) => handleDelete(e, conv.id)}
-              className="p-1 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 rounded transition-all"
-              data-testid={`button-delete-session-${conv.id}`}
-            >
-              <Trash2 className="w-3 h-3" />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
+  // ── Sidebar sessions slot ─────────────────────────────────────────────────
   const SidebarSessions = (
     <div className="flex flex-col h-full">
-      <div className="p-3 border-b border-white/5 flex items-center justify-between">
+      <div className="p-3 border-b border-white/5 flex items-center justify-between shrink-0">
         <h2 className="font-display font-semibold text-sm">Sessions</h2>
         <button
           onClick={handleCreate}
@@ -118,22 +100,31 @@ export default function ChatPage() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-1.5 space-y-1 scrollbar-hidden">
-        {conversations?.map(conv => (
+        {conversations?.length === 0 && (
+          <p className="text-xs text-muted-foreground text-center py-6 px-2">
+            No sessions yet. Tap + to start.
+          </p>
+        )}
+        {conversations?.map((conv) => (
           <div
             key={conv.id}
             onClick={() => handleSelectSession(conv.id)}
             data-testid={`sidebar-session-${conv.id}`}
-            className={`
-              flex items-center justify-between p-2 rounded-md cursor-pointer transition-all group
-              ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
-            `}
+            className={`flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all group ${
+              activeId === conv.id
+                ? "bg-primary/10 border border-primary/20"
+                : "hover:bg-white/5 border border-transparent"
+            }`}
           >
-            <div className="truncate flex-1">
+            <div className="truncate flex-1 min-w-0">
               <p className="text-xs font-medium truncate text-foreground">{conv.title}</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {format(new Date(conv.createdAt), "MMM d, HH:mm")}
+              </p>
             </div>
             <button
               onClick={(e) => handleDelete(e, conv.id)}
-              className="p-1 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 rounded transition-all"
+              className="p-1 ml-1 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 rounded transition-all shrink-0"
               data-testid={`sidebar-delete-${conv.id}`}
             >
               <Trash2 className="w-3 h-3" />
@@ -148,8 +139,8 @@ export default function ChatPage() {
     <SidebarLayout footerSlot={SidebarSessions}>
       <div className="flex h-full w-full">
 
-        {/* Conversations List Pane */}
-        <div className="w-64 glass-panel border-r border-white/5 flex flex-col relative z-10 hidden xl:flex">
+        {/* ── Desktop sessions pane ── */}
+        <div className="w-64 glass-panel border-r border-white/5 flex flex-col relative z-10 hidden xl:flex shrink-0">
           <div className="p-4 border-b border-white/5 flex items-center justify-between">
             <h2 className="font-display font-semibold text-lg">Sessions</h2>
             <button
@@ -161,25 +152,27 @@ export default function ChatPage() {
               <Plus className="w-4 h-4" />
             </button>
           </div>
-
           <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-hidden">
-            {conversations?.map(conv => (
+            {conversations?.map((conv) => (
               <div
                 key={conv.id}
                 onClick={() => handleSelectSession(conv.id)}
                 data-testid={`desktop-session-${conv.id}`}
-                className={`
-                  flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all group
-                  ${activeId === conv.id ? 'bg-primary/10 border border-primary/20' : 'hover:bg-white/5 border border-transparent'}
-                `}
+                className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all group ${
+                  activeId === conv.id
+                    ? "bg-primary/10 border border-primary/20"
+                    : "hover:bg-white/5 border border-transparent"
+                }`}
               >
-                <div className="truncate flex-1">
+                <div className="truncate flex-1 min-w-0">
                   <p className="text-sm font-medium truncate text-foreground">{conv.title}</p>
-                  <p className="text-xs text-muted-foreground">{format(new Date(conv.createdAt), "MMM d, HH:mm")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {format(new Date(conv.createdAt), "MMM d, HH:mm")}
+                  </p>
                 </div>
                 <button
                   onClick={(e) => handleDelete(e, conv.id)}
-                  className="p-1.5 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 rounded-md transition-all"
+                  className="p-1.5 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 rounded-md transition-all shrink-0"
                   data-testid={`desktop-delete-${conv.id}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -189,103 +182,217 @@ export default function ChatPage() {
           </div>
         </div>
 
-        {/* Chat Area */}
-        <div className="flex-1 flex flex-col relative z-10 bg-background/50 backdrop-blur-sm">
-          {!activeId ? (
-            <div className="flex-1 flex items-center justify-center flex-col gap-4 text-muted-foreground">
-              <Bot className="w-16 h-16 opacity-20" />
-              <p className="font-display tracking-widest uppercase">Select or create a session</p>
-            </div>
-          ) : (
-            <>
-              {/* Messages Header */}
-              <div className="h-16 border-b border-white/5 flex items-center px-6 glass-panel sticky top-0 z-20">
-                <h3 className="font-display font-medium">{activeConv?.title || "New Session"}</h3>
-              </div>
+        {/* ── Chat area ── */}
+        <div className="flex-1 flex flex-col relative z-10 min-w-0">
+          <AnimatePresence mode="wait">
 
-              {/* Messages Body */}
-              <div className="flex-1 overflow-y-auto p-4 md:p-8 scrollbar-hidden">
-                <div className="max-w-3xl mx-auto space-y-6">
-                  {activeConv?.messages.map((msg, idx) => (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      key={msg.id || idx}
-                      className={`flex gap-4 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
-                    >
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        msg.role === 'user'
-                          ? 'bg-primary/20 text-primary'
-                          : 'bg-secondary/20 text-secondary'
-                      }`}>
-                        {msg.role === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
-                      </div>
-                      <div className={`
-                        px-5 py-3.5 rounded-2xl max-w-[80%] text-sm leading-relaxed
-                        ${msg.role === 'user'
-                          ? 'bg-primary/10 border border-primary/20 text-primary-foreground'
-                          : 'glass-panel text-foreground'}
-                      `}>
-                        {msg.content}
-                      </div>
-                    </motion.div>
-                  ))}
-
-                  {/* Streaming bubble */}
-                  {isStreaming && streamedContent && (
-                    <motion.div
-                      initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                      className="flex gap-4"
-                    >
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-secondary/20 text-secondary">
-                        <Bot className="w-4 h-4" />
-                      </div>
-                      <div className="px-5 py-3.5 rounded-2xl max-w-[80%] text-sm leading-relaxed glass-panel border-secondary/30 shadow-[0_0_15px_rgba(170,0,255,0.1)]">
-                        {streamedContent}
-                        <span className="inline-block w-1.5 h-4 ml-1 bg-secondary animate-pulse align-middle" />
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {isStreaming && !streamedContent && (
-                    <div className="flex gap-4">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-secondary/20 text-secondary">
-                        <Bot className="w-4 h-4" />
-                      </div>
-                      <div className="px-5 py-3.5 rounded-2xl glass-panel">
-                        <Loader2 className="w-4 h-4 animate-spin text-secondary" />
-                      </div>
-                    </div>
-                  )}
-
-                  <div ref={messagesEndRef} className="h-4" />
+            {/* Empty state */}
+            {!activeId ? (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="flex-1 flex flex-col items-center justify-center gap-5 px-6 text-center"
+              >
+                <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shadow-[0_0_30px_hsla(var(--primary)/0.15)]">
+                  <Bot className="w-8 h-8 text-primary" />
                 </div>
-              </div>
-
-              {/* Input Area */}
-              <div className="p-4 md:p-6 bg-background/80 backdrop-blur-xl border-t border-white/5">
-                <form onSubmit={handleSend} className="max-w-3xl mx-auto relative flex items-center">
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder="Type a message..."
-                    disabled={isStreaming}
-                    data-testid="input-message"
-                    className="w-full bg-card/50 border border-white/10 rounded-xl pl-5 pr-14 py-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 transition-all neon-border"
-                  />
+                <div>
+                  <h2 className="text-xl font-display font-bold text-foreground mb-1">Wempsy AI</h2>
+                  <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
+                    Your creative AI partner for music &amp; film. Start a new session or pick one from the side.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
                   <button
-                    type="submit"
-                    disabled={!input.trim() || isStreaming}
-                    data-testid="button-send"
-                    className="absolute right-2 p-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-50 disabled:bg-white/10 disabled:text-muted-foreground hover:shadow-[0_0_15px_hsla(var(--primary)/0.5)] transition-all"
+                    onClick={handleCreate}
+                    disabled={createConvMutation.isPending}
+                    data-testid="button-create-session-empty"
+                    className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary text-primary-foreground font-medium text-sm hover:shadow-[0_0_20px_hsla(var(--primary)/0.4)] transition-all disabled:opacity-50"
                   >
-                    {isStreaming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    {createConvMutation.isPending
+                      ? <Loader2 className="w-4 h-4 animate-spin" />
+                      : <Plus className="w-4 h-4" />}
+                    New Session
                   </button>
-                </form>
-              </div>
-            </>
-          )}
+                  {(conversations?.length ?? 0) > 0 && (
+                    <button
+                      onClick={() => setIsCollapsed(false)}
+                      className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-muted-foreground text-sm hover:bg-white/10 transition-all"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                      Sessions
+                    </button>
+                  )}
+                </div>
+
+                {/* Suggestion chips */}
+                <div className="mt-2 w-full max-w-sm">
+                  <p className="text-[10px] font-display tracking-widest uppercase text-muted-foreground mb-3">Try asking…</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {[
+                      "Write me lo-fi lyrics 🎵",
+                      "Film idea for a short movie",
+                      "Best chord progressions for R&B",
+                      "How do I structure a music video?",
+                    ].map((chip) => (
+                      <button
+                        key={chip}
+                        onClick={async () => {
+                          if (!activeId) {
+                            const c = await createConvMutation.mutateAsync("New AI Session");
+                            convsHook.refresh();
+                            setActiveId(c.id);
+                            setTimeout(() => sendMessage(chip), 100);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-full text-xs bg-white/5 border border-white/10 text-muted-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/20 transition-all"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="chat"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="flex-1 flex flex-col min-h-0"
+              >
+                {/* Header */}
+                <div className="h-14 border-b border-white/5 flex items-center gap-3 px-4 md:px-6 glass-panel shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-display font-semibold text-sm truncate text-foreground">
+                      {activeConv?.title || "New Session"}
+                    </h3>
+                    <p className="text-[10px] text-muted-foreground hidden sm:block">Wempsy AI · Creative assistant</p>
+                  </div>
+                  {/* New session shortcut on mobile */}
+                  <button
+                    onClick={handleCreate}
+                    disabled={createConvMutation.isPending}
+                    data-testid="button-new-session-header"
+                    className="p-2 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0"
+                    title="New session"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Messages */}
+                <div className="flex-1 overflow-y-auto scrollbar-hidden">
+                  <div className="px-4 md:px-8 py-4 md:py-6 space-y-4 max-w-3xl mx-auto">
+
+                    {activeConv?.messages.map((msg, idx) => (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.02 }}
+                        key={msg.id || idx}
+                        className={`flex gap-2.5 ${msg.role === "user" ? "flex-row-reverse" : ""}`}
+                      >
+                        {/* Avatar */}
+                        <div
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                            msg.role === "user"
+                              ? "bg-primary/20 text-primary"
+                              : "bg-secondary/20 text-secondary"
+                          }`}
+                        >
+                          {msg.role === "user"
+                            ? <User className="w-3.5 h-3.5" />
+                            : <Bot className="w-3.5 h-3.5" />}
+                        </div>
+
+                        {/* Bubble */}
+                        <div
+                          className={`px-4 py-3 rounded-2xl text-sm leading-relaxed max-w-[82%] sm:max-w-[75%] whitespace-pre-wrap ${
+                            msg.role === "user"
+                              ? "bg-primary/10 border border-primary/20 text-foreground rounded-tr-sm"
+                              : "glass-panel text-foreground rounded-tl-sm"
+                          }`}
+                        >
+                          {msg.content}
+                        </div>
+                      </motion.div>
+                    ))}
+
+                    {/* Streaming */}
+                    {isStreaming && streamedContent && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="flex gap-2.5"
+                      >
+                        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-secondary/20 text-secondary">
+                          <Bot className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="px-4 py-3 rounded-2xl rounded-tl-sm text-sm leading-relaxed glass-panel border-secondary/20 max-w-[82%] sm:max-w-[75%] whitespace-pre-wrap">
+                          {streamedContent}
+                          <span className="inline-block w-1 h-4 ml-1 bg-secondary/70 animate-pulse align-middle rounded-full" />
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {isStreaming && !streamedContent && (
+                      <div className="flex gap-2.5">
+                        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-secondary/20 text-secondary">
+                          <Bot className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="px-4 py-3 rounded-2xl rounded-tl-sm glass-panel flex items-center gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-secondary/60 animate-bounce [animation-delay:0ms]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-secondary/60 animate-bounce [animation-delay:150ms]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-secondary/60 animate-bounce [animation-delay:300ms]" />
+                        </div>
+                      </div>
+                    )}
+
+                    <div ref={messagesEndRef} className="h-2" />
+                  </div>
+                </div>
+
+                {/* Input */}
+                <div className="shrink-0 p-3 md:p-5 bg-background/80 backdrop-blur-xl border-t border-white/5">
+                  <form
+                    onSubmit={handleSend}
+                    className="max-w-3xl mx-auto flex items-end gap-2"
+                  >
+                    <textarea
+                      ref={textareaRef}
+                      rows={1}
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder="Ask Wempsy AI anything…"
+                      disabled={isStreaming}
+                      data-testid="input-message"
+                      className="flex-1 bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all resize-none overflow-hidden leading-relaxed disabled:opacity-50"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!input.trim() || isStreaming}
+                      data-testid="button-send"
+                      className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 disabled:opacity-30 disabled:bg-white/10 disabled:text-muted-foreground hover:shadow-[0_0_15px_hsla(var(--primary)/0.5)] transition-all mb-0.5"
+                    >
+                      {isStreaming
+                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                        : <Send className="w-4 h-4" />}
+                    </button>
+                  </form>
+                  <p className="text-center text-[10px] text-muted-foreground/40 mt-2 hidden sm:block">
+                    Enter to send · Shift+Enter for new line
+                  </p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </SidebarLayout>
