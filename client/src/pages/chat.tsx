@@ -30,7 +30,7 @@ export default function ChatPage() {
   const { sendMessage, isStreaming, streamedContent } = useChatStream(activeId, onUpdate);
 
   const [input, setInput] = useState("");
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -39,9 +39,25 @@ export default function ChatPage() {
     }
   }, [conversations, activeId]);
 
+  // Scroll to bottom — direct scrollTop is reliable on mobile; scrollIntoView is not
+  const scrollToBottom = useCallback((smooth = true) => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
+  }, []);
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeConv?.messages, streamedContent]);
+    scrollToBottom();
+  }, [activeConv?.messages, streamedContent, scrollToBottom]);
+
+  // Re-anchor scroll when the mobile keyboard dismisses (visualViewport resize)
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const handler = () => scrollToBottom(false);
+    vv.addEventListener("resize", handler);
+    return () => vv.removeEventListener("resize", handler);
+  }, [scrollToBottom]);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -292,8 +308,8 @@ export default function ChatPage() {
                 </div>
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto scrollbar-hidden">
-                  <div className="px-4 md:px-8 py-4 md:py-6 space-y-4 max-w-3xl mx-auto">
+                <div ref={scrollContainerRef} className="flex-1 overflow-y-auto scrollbar-hidden">
+                  <div className="px-4 md:px-8 pt-4 pb-6 md:pt-6 md:pb-10 space-y-4 max-w-3xl mx-auto">
 
                     {activeConv?.messages.map((msg, idx) => (
                       <motion.div
@@ -359,7 +375,6 @@ export default function ChatPage() {
                       </div>
                     )}
 
-                    <div ref={messagesEndRef} className="h-2" />
                   </div>
                 </div>
 
