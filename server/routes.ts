@@ -82,6 +82,11 @@ export async function registerRoutes(
   // Auth routes
   registerAuthRoutes(app);
 
+  // robots.txt
+  app.get("/robots.txt", (_req, res) => {
+    res.type("text/plain").send("User-agent: *\nAllow: /\n");
+  });
+
   // General Mode: Chat routes
   registerChatRoutes(app);
 
