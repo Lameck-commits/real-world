@@ -183,10 +183,14 @@ function useMusicGeneration() {
 
 // ── Video generation hook ─────────────────────────────────────────────────────
 
+interface VidProgress { phase: string; current: number; total: number; }
+
 function useVideoGeneration() {
   const [stage, setStage] = useState<VideoStage>("idle");
   const [storyboards, setStoryboards] = useState<LocalVideoStoryboard[]>(() => getVideoStoryboards());
-  const [coverImages, setCoverImages] = useState<Record<string, string>>({});
+  const [videoUrls, setVideoUrls] = useState<Record<string, string>>({});
+  const [sceneImgs, setSceneImgs] = useState<Record<string, string[]>>({});
+  const [vidProgress, setVidProgress] = useState<Record<string, VidProgress>>({});
   const { toast } = useToast();
 
   const refresh = useCallback(() => setStoryboards(getVideoStoryboards()), []);
@@ -211,6 +215,7 @@ function useVideoGeneration() {
         scenes: [
           { number: 1, duration: "0:00-0:20", description: "Opening establishing shot.", cameraAngle: "Wide", lighting: "Natural", visualNotes: "Sharp focus." },
           { number: 2, duration: "0:20-0:45", description: "Close-up detail shots.", cameraAngle: "Macro", lighting: "Soft", visualNotes: "Shallow depth of field." },
+          { number: 3, duration: "0:45-1:10", description: "Sweeping panoramic reveal.", cameraAngle: "Aerial", lighting: "Golden hour", visualNotes: "Wide lens flare." },
         ],
         musicMood: "Atmospheric",
         productionNotes: "Focus on natural beauty and authentic moments.",
@@ -229,22 +234,57 @@ function useVideoGeneration() {
       productionNotes: result.productionNotes || "",
     });
 
-    if (result.coverImage) {
-      setCoverImages((prev) => ({ ...prev, [board.id]: result.coverImage }));
-    }
-
     refresh();
     setStage("idle");
-    toast({ title: "Storyboard Ready!", description: `"${board.title}" generated.` });
+    toast({ title: "Storyboard Ready!", description: `Generating AI visuals for "${board.title}"…` });
+
+    // ── Background: generate actual AI video via Pollinations + Canvas ────────
+    const boardId = board.id;
+    const scenes = board.scenes;
+    const palette = board.colorPalette;
+
+    (async () => {
+      try {
+        const { generateAIVideo } = await import("@/lib/videoAI");
+        const { videoUrl, sceneImages } = await generateAIVideo(
+          scenes,
+          style,
+          palette,
+          (p) => {
+            setVidProgress((prev) => ({ ...prev, [boardId]: p }));
+            // Update scene images as they arrive
+            if (p.phase === "images" && p.current > 0) {
+              setSceneImgs((prev) => {
+                const cur = prev[boardId] || [];
+                return { ...prev, [boardId]: sceneImages.slice(0, p.current) };
+              });
+            }
+          }
+        );
+        setSceneImgs((prev) => ({ ...prev, [boardId]: sceneImages }));
+        if (videoUrl) {
+          setVideoUrls((prev) => ({ ...prev, [boardId]: videoUrl }));
+          toast({ title: "AI Video Ready!", description: `"${board.title}" — your video is ready to play.` });
+        } else {
+          toast({ title: "Scene Images Ready!", description: `AI images generated for "${board.title}".` });
+        }
+      } catch (err) {
+        console.error("[VideoAI] generation failed:", err);
+      } finally {
+        setVidProgress((prev) => { const n = { ...prev }; delete n[boardId]; return n; });
+      }
+    })();
   };
 
   const remove = (id: string) => {
     deleteVideoStoryboard(id);
-    setCoverImages((prev) => { const n = { ...prev }; delete n[id]; return n; });
+    setVideoUrls((prev) => { const n = { ...prev }; delete n[id]; return n; });
+    setSceneImgs((prev) => { const n = { ...prev }; delete n[id]; return n; });
+    setVidProgress((prev) => { const n = { ...prev }; delete n[id]; return n; });
     refresh();
   };
 
-  return { stage, storyboards, coverImages, generate, remove };
+  return { stage, storyboards, videoUrls, sceneImgs, vidProgress, generate, remove };
 }
 
 // ── Chip selector ─────────────────────────────────────────────────────────────
@@ -427,13 +467,26 @@ function TrackCard({
 function StoryboardCard({
   board,
   onRemove,
-  coverImage,
+  videoUrl,
+  sceneImages,
+  vidProgress,
 }: {
   board: LocalVideoStoryboard;
   onRemove: () => void;
-  coverImage?: string;
+  videoUrl?: string;
+  sceneImages?: string[];
+  vidProgress?: VidProgress;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const progressLabel = vidProgress
+    ? vidProgress.phase === "images"
+      ? `Generating AI scene ${vidProgress.current}/${vidProgress.total}…`
+      : vidProgress.phase === "video"
+      ? "Assembling AI video…"
+      : ""
+    : "";
 
   return (
     <motion.div
@@ -442,15 +495,67 @@ function StoryboardCard({
       className="glass-panel rounded-xl border border-white/5 hover:border-violet-400/20 transition-all overflow-hidden"
       data-testid={`storyboard-card-${board.id}`}
     >
-      {coverImage && (
-        <div className="relative w-full h-40 sm:h-48 overflow-hidden">
-          <img src={coverImage} alt={board.title} className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-background/90" />
-          <div className="absolute bottom-2 left-3 flex items-center gap-1.5">
-            <ImageIcon className="w-3 h-3 text-violet-300" />
-            <span className="text-[9px] px-2 py-0.5 rounded-full bg-violet-500/70 text-white font-display tracking-widest uppercase backdrop-blur-sm border border-violet-400/30">
-              AI Visual
+      {/* ── Video player (when video is ready) ── */}
+      {videoUrl && (
+        <div className="relative w-full aspect-video bg-black overflow-hidden">
+          <video
+            ref={videoRef}
+            src={videoUrl}
+            controls
+            loop
+            className="w-full h-full object-cover"
+            data-testid={`video-player-${board.id}`}
+          />
+          <div className="absolute top-2 left-2 flex items-center gap-1.5 pointer-events-none">
+            <span className="text-[9px] px-2 py-0.5 rounded-full bg-violet-600/80 text-white font-display tracking-widest uppercase backdrop-blur-sm border border-violet-400/30">
+              ✦ AI Video
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* ── Scene image strip (while generating or when no video) ── */}
+      {!videoUrl && sceneImages && sceneImages.length > 0 && (
+        <div className="relative overflow-x-auto flex gap-1.5 p-2 bg-black/30 scrollbar-hidden">
+          {board.scenes.map((scene, i) => (
+            <div
+              key={scene.number}
+              className="relative shrink-0 w-28 h-16 rounded-lg overflow-hidden bg-white/5 border border-white/10"
+            >
+              {sceneImages[i] ? (
+                <img
+                  src={sceneImages[i]}
+                  alt={`Scene ${scene.number}`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center">
+                  {vidProgress && i === vidProgress.current ? (
+                    <Loader2 className="w-4 h-4 text-violet-400 animate-spin" />
+                  ) : (
+                    <ImageIcon className="w-4 h-4 text-muted-foreground/30" />
+                  )}
+                </div>
+              )}
+              <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-1.5 py-0.5">
+                <p className="text-[8px] text-white/80 font-display truncate">S{scene.number}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Progress bar ── */}
+      {vidProgress && progressLabel && (
+        <div className="mx-4 mt-3 flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-500/5 border border-violet-500/10">
+          <Loader2 className="w-3 h-3 animate-spin text-violet-400 shrink-0" />
+          <span className="text-[10px] text-violet-300/80 flex-1 min-w-0 truncate">{progressLabel}</span>
+          <div className="w-16 h-0.5 bg-white/5 rounded-full overflow-hidden shrink-0">
+            <motion.div
+              className="h-full bg-gradient-to-r from-violet-400 to-pink-400"
+              animate={{ x: ["-100%", "100%"] }}
+              transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
+            />
           </div>
         </div>
       )}
@@ -467,6 +572,9 @@ function StoryboardCard({
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-400 border border-violet-500/20 font-display tracking-wider uppercase">{board.style}</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-muted-foreground border border-white/10">{board.duration}</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-muted-foreground border border-white/10">{board.scenes.length} scenes</span>
+              {videoUrl && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-400 border border-violet-500/20 font-display">✦ AI Video</span>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -506,11 +614,18 @@ function StoryboardCard({
             className="overflow-hidden"
           >
             <div className="px-4 pb-4 space-y-3 border-t border-white/5 pt-4">
-              {board.scenes.map((scene) => (
+              {board.scenes.map((scene, i) => (
                 <div key={scene.number} className="flex gap-3">
-                  <div className="w-7 h-7 rounded-full bg-violet-500/10 border border-violet-500/20 flex items-center justify-center shrink-0 mt-0.5">
-                    <span className="text-[10px] font-bold text-violet-400">{scene.number}</span>
-                  </div>
+                  {/* Scene thumbnail if available */}
+                  {sceneImages?.[i] ? (
+                    <div className="w-12 h-8 rounded-md overflow-hidden shrink-0 mt-0.5 border border-white/10">
+                      <img src={sceneImages[i]} alt="" className="w-full h-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="w-7 h-7 rounded-full bg-violet-500/10 border border-violet-500/20 flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="text-[10px] font-bold text-violet-400">{scene.number}</span>
+                    </div>
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-xs font-display font-semibold text-foreground">Scene {scene.number}</span>
@@ -893,7 +1008,9 @@ export default function CreatePage() {
                         <StoryboardCard
                           key={board.id}
                           board={board}
-                          coverImage={video.coverImages[board.id]}
+                          videoUrl={video.videoUrls[board.id]}
+                          sceneImages={video.sceneImgs[board.id]}
+                          vidProgress={video.vidProgress[board.id]}
                           onRemove={() => video.remove(board.id)}
                         />
                       ))}
