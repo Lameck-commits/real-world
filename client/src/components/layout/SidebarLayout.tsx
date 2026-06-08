@@ -102,7 +102,7 @@ export function SidebarLayout({
   };
 
   return (
-    <div className="flex h-screen w-full bg-background overflow-hidden selection:bg-primary/20">
+    <div className="flex h-[100dvh] w-full bg-background overflow-hidden selection:bg-primary/20">
 
       {/* ── Desktop logo toggle ── */}
       <button

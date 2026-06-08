@@ -75,6 +75,11 @@ export default function ChatPage() {
     if (!input.trim() || isStreaming || !activeId) return;
     sendMessage(input);
     setInput("");
+    // Collapse textarea and dismiss mobile keyboard
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+      textareaRef.current.blur();
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -359,7 +364,7 @@ export default function ChatPage() {
                 </div>
 
                 {/* Input */}
-                <div className="shrink-0 p-3 md:p-5 bg-background/80 backdrop-blur-xl border-t border-white/5">
+                <div className="shrink-0 px-3 py-2 md:px-5 md:py-3 bg-background/90 backdrop-blur-xl border-t border-white/5">
                   <form
                     onSubmit={handleSend}
                     className="max-w-3xl mx-auto flex items-end gap-2"
@@ -373,22 +378,19 @@ export default function ChatPage() {
                       placeholder="Ask Wempsy AI anything…"
                       disabled={isStreaming}
                       data-testid="input-message"
-                      className="flex-1 bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all resize-none overflow-hidden leading-relaxed disabled:opacity-50"
+                      className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all resize-none overflow-hidden leading-relaxed disabled:opacity-50"
                     />
                     <button
                       type="submit"
                       disabled={!input.trim() || isStreaming}
                       data-testid="button-send"
-                      className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 disabled:opacity-30 disabled:bg-white/10 disabled:text-muted-foreground hover:shadow-[0_0_15px_hsla(var(--primary)/0.5)] transition-all mb-0.5"
+                      className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 disabled:opacity-30 disabled:bg-white/10 disabled:text-muted-foreground hover:shadow-[0_0_15px_hsla(var(--primary)/0.5)] transition-all"
                     >
                       {isStreaming
-                        ? <Loader2 className="w-4 h-4 animate-spin" />
-                        : <Send className="w-4 h-4" />}
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <Send className="w-3.5 h-3.5" />}
                     </button>
                   </form>
-                  <p className="text-center text-[10px] text-muted-foreground/40 mt-2 hidden sm:block">
-                    Enter to send · Shift+Enter for new line
-                  </p>
                 </div>
               </motion.div>
             )}
