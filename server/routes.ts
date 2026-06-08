@@ -240,7 +240,7 @@ If someone asks who you are, what your name is, or what you do, answer clearly: 
       res.setHeader("Connection", "keep-alive");
 
       const stream = await ai.models.generateContentStream({
-        model: "gemini-2.5-flash",
+        model: "gemini-2.0-flash",
         contents: chatMessages,
         config: {
           maxOutputTokens: 8192,
@@ -252,6 +252,8 @@ If someone asks who you are, what your name is, or what you do, answer clearly: 
         const text = chunk.text || "";
         if (text) {
           res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+          // Force flush so each chunk reaches the client immediately
+          (res as any).flush?.();
         }
       }
 
