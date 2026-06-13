@@ -405,27 +405,28 @@ Respond ONLY with valid JSON, no markdown:
   // Create: AI music generation from text prompt (Suno-style)
   app.post("/api/ai/create/music", async (req, res) => {
     try {
-      const { prompt, style, mood, withLyrics } = req.body as {
+      const { prompt, style, mood } = req.body as {
         prompt: string;
         style?: string;
         mood?: string;
-        withLyrics?: boolean;
       };
       if (!prompt?.trim()) return res.status(400).json({ error: "prompt required" });
 
-      const lyricsClause = withLyrics
-        ? `  "lyrics": ["<verse line 1>", "<verse line 2>", "<chorus line 1>", "<chorus line 2>", "<verse line 3>", "<verse line 4>"],`
-        : `  "lyrics": [],`;
-
-      const systemPrompt = `You are a music generation AI (like Suno). Convert this user prompt into a detailed music composition plan.
+      const systemPrompt = `You are a world-class songwriter and music producer AI (like Suno). Given a user prompt, write a FULL SONG with real lyrics AND a music composition plan.
 
 User prompt: "${prompt}"
-Style preference: "${style || "any"}"
-Mood preference: "${mood || "any"}"
+Style: "${style || "any"}"
+Mood: "${mood || "any"}"
 
-Genre detection rules: lo-fi=75-90 jazzy. hip-hop=85-100 boom-bap. trap=130-160 lots hihat. pop=100-120 bright. rock=120-145. synthwave=100-120 minor. edm=124-132 4-on-floor. ambient=60-80 slow. r&b=80-95 smooth. jazz=90-120 swinging.
+Genre detection: lo-fi=75-90 jazzy. hip-hop=85-100 boom-bap. trap=130-160 lots hihat. pop=100-120 bright. rock=120-145. synthwave=100-120 minor. edm=124-132 4-on-floor. ambient=60-80 slow. r&b=80-95 smooth. jazz=90-120 swinging.
 
-Respond ONLY with valid JSON, no markdown:
+LYRICS RULES:
+- Write REAL, evocative lyrics that match the prompt's theme, emotion and story.
+- Each section has exactly 4 lines. Make them rhyme naturally (AABB or ABAB).
+- Verse lines: narrative/storytelling. Chorus: emotional hook, repeated theme. Bridge: shift in perspective or climax.
+- Lines should be singable — not too long, not too short (6–12 words each).
+
+Respond ONLY with valid JSON, no markdown fences:
 {
   "title": "<catchy original track title>",
   "description": "<2 sentences describing the vibe and sound>",
@@ -444,12 +445,14 @@ Respond ONLY with valid JSON, no markdown:
   "melody":    ["<8 melody notes like C4, Eb4>"],
   "bars": 8,
   "energy": "<low|medium|high>",
-${lyricsClause}
+  "songStructure": {
+    "verse1":  ["<line 1>", "<line 2>", "<line 3>", "<line 4>"],
+    "chorus":  ["<line 1>", "<line 2>", "<line 3>", "<line 4>"],
+    "verse2":  ["<line 1>", "<line 2>", "<line 3>", "<line 4>"],
+    "bridge":  ["<line 1>", "<line 2>", "<line 3>", "<line 4>"]
+  }
 }`;
 
-      // Gemini generates the full metadata + lyrics
-      // Audio generation (MusicGen + Bark) is handled client-side to avoid
-      // server-side network proxy issues in the Replit environment
       const geminiResponse = await ai.models.generateContent({
         model: "gemini-2.5-flash",
         contents: systemPrompt,
@@ -461,7 +464,15 @@ ${lyricsClause}
 
       const result = JSON.parse(text);
 
-      // Also return a ready-made MusicGen prompt the client can use directly
+      // Flatten songStructure into lyrics array for backward compat
+      const ss = result.songStructure || {};
+      result.lyrics = [
+        ...(ss.verse1 || []),
+        ...(ss.chorus || []),
+        ...(ss.verse2 || []),
+        ...(ss.bridge || []),
+      ];
+
       result.musicGenPrompt = [style, mood, "music", prompt]
         .filter(Boolean)
         .join(", ");

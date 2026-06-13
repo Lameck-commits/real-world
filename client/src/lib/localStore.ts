@@ -188,6 +188,13 @@ export function deleteMusicProject(id: string): void {
 // --- Create: AI-generated tracks ---
 const CREATE_MUSIC_KEY = "wempsy_created_tracks";
 
+export interface SongStructure {
+  verse1: string[];
+  chorus: string[];
+  verse2: string[];
+  bridge: string[];
+}
+
 export interface LocalCreatedTrack {
   id: string;
   prompt: string;
@@ -197,6 +204,7 @@ export interface LocalCreatedTrack {
   description: string;
   genre: string;
   lyrics?: string[];
+  songStructure?: SongStructure;
   composition: MusicComposition;
   createdAt: string;
 }

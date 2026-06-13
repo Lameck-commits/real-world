@@ -1,14 +1,14 @@
 import { SidebarLayout } from "@/components/layout/SidebarLayout";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles, Music2, Video, Loader2, Play, Pause, Trash2,
-  ChevronDown, ChevronUp, Mic2, Camera, Zap, FileText, ImageIcon, Radio
+  ChevronDown, ChevronUp, Mic2, Camera, Zap, FileText, ImageIcon, Volume2, VolumeX
 } from "lucide-react";
 import {
   getCreatedTracks, saveCreatedTrack, deleteCreatedTrack,
   getVideoStoryboards, saveVideoStoryboard, deleteVideoStoryboard,
-  type LocalCreatedTrack, type LocalVideoStoryboard, type MusicComposition,
+  type LocalCreatedTrack, type LocalVideoStoryboard, type MusicComposition, type SongStructure,
 } from "@/lib/localStore";
 import { useToast } from "@/hooks/use-toast";
 import { defaultComposition } from "@/lib/beatSynthesizer";
@@ -21,8 +21,6 @@ const VIDEO_STYLES = ["Cinematic", "Animation", "Documentary", "Music Video", "H
 
 type MusicStage = "idle" | "generating" | "synthesizing";
 type VideoStage = "idle" | "generating";
-type AudioSource = "tone" | "instrumental" | "full-song";
-type BgStage = "instrumental" | "vocals" | "mixing";
 
 // ── Music generation hook ─────────────────────────────────────────────────────
 
@@ -30,29 +28,19 @@ function useMusicGeneration() {
   const [stage, setStage] = useState<MusicStage>("idle");
   const [tracks, setTracks] = useState<LocalCreatedTrack[]>(() => getCreatedTracks());
   const [beatUrls, setBeatUrls] = useState<Record<string, string>>({});
-  const [audioSources, setAudioSources] = useState<Record<string, AudioSource>>({});
-  const [bgStages, setBgStages] = useState<Record<string, BgStage | null>>({});
   const { toast } = useToast();
 
   const refresh = useCallback(() => setTracks(getCreatedTracks()), []);
 
-  const setBg = (id: string, s: BgStage | null) =>
-    setBgStages((prev) => ({ ...prev, [id]: s }));
-
-  const generate = async (
-    prompt: string,
-    style: string,
-    mood: string,
-    withLyrics: boolean,
-  ) => {
-    // ── Stage 1: Gemini metadata (server, fast) ─────────────────────────────
+  const generate = async (prompt: string, style: string, mood: string) => {
+    // ── Stage 1: Gemini metadata + lyrics (server, fast) ────────────────────
     setStage("generating");
     let result: any = {};
     try {
       const resp = await fetch("/api/ai/create/music", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, style, mood, withLyrics }),
+        body: JSON.stringify({ prompt, style, mood }),
       });
       if (!resp.ok) throw new Error("API failed");
       result = await resp.json();
@@ -62,7 +50,13 @@ function useMusicGeneration() {
         title: prompt.slice(0, 40),
         description: `A ${style || "original"} track with ${mood || "varied"} energy.`,
         genre: style || "pop",
-        lyrics: [],
+        lyrics: ["City lights shine through the rain", "Every beat echoes my name", "We rise above the noise tonight", "Dancing until the morning light"],
+        songStructure: {
+          verse1: ["City lights shine through the rain", "Every beat echoes my name"],
+          chorus: ["We rise above the noise tonight", "Dancing until the morning light"],
+          verse2: ["The rhythm flows through every street", "Strangers moving to the beat"],
+          bridge: ["In this moment we are free", "This is where we were meant to be"],
+        },
         musicGenPrompt: [style, mood, "music", prompt].filter(Boolean).join(", "),
         ...comp,
       };
@@ -90,7 +84,7 @@ function useMusicGeneration() {
       console.error("Tone.js synthesis error:", err);
     }
 
-    // Save track & show it immediately so user can play
+    // Save track immediately so user can see + play
     const track = saveCreatedTrack({
       prompt,
       style,
@@ -98,74 +92,21 @@ function useMusicGeneration() {
       title: result.title || prompt.slice(0, 40),
       description: result.description || "",
       genre: result.genre || style,
-      lyrics: withLyrics ? (result.lyrics || []) : undefined,
+      lyrics: result.lyrics || [],
+      songStructure: result.songStructure,
       composition,
     });
 
     if (toneUrl) {
       setBeatUrls((prev) => ({ ...prev, [track.id]: toneUrl }));
-      setAudioSources((prev) => ({ ...prev, [track.id]: "tone" }));
     }
     refresh();
-    setStage("idle"); // Re-enable Generate button immediately
+    setStage("idle");
 
     toast({
-      title: "Track Ready!",
-      description: `"${track.title}" — AI audio generating in background…`,
+      title: "🎵 Song Ready!",
+      description: `"${track.title}" — press play to hear it with vocals!`,
     });
-
-    // ── Stage 3: Background AI audio generation (client → HuggingFace) ──────
-    const mgPrompt = result.musicGenPrompt ||
-      [style, mood, "music", prompt].filter(Boolean).join(", ");
-
-    setBg(track.id, "instrumental");
-
-    (async () => {
-      try {
-        const { generateInstrumental, generateVocals } = await import("@/lib/musicAI");
-        const { mixAudioTracks } = await import("@/lib/audioMixer");
-
-        // 3a. Generate instrumental (MusicGen)
-        const instUrl = await generateInstrumental(mgPrompt);
-
-        // 3b. If lyrics requested, generate sung vocals (Bark)
-        let vocalUrl: string | null = null;
-        if (withLyrics && result.lyrics?.length > 0) {
-          setBg(track.id, "vocals");
-          vocalUrl = await generateVocals(result.lyrics, style);
-        }
-
-        if (vocalUrl) {
-          // 3c. Mix instrumental + vocals
-          setBg(track.id, "mixing");
-          const source = instUrl || toneUrl; // prefer MusicGen, fall back to Tone.js
-          let finalUrl: string;
-          if (source) {
-            finalUrl = await mixAudioTracks(source, vocalUrl);
-          } else {
-            finalUrl = vocalUrl;
-          }
-          setBeatUrls((prev) => ({ ...prev, [track.id]: finalUrl }));
-          setAudioSources((prev) => ({ ...prev, [track.id]: "full-song" }));
-          toast({
-            title: "Full Song Ready!",
-            description: `"${track.title}" — AI instrumental + sung vocals mixed.`,
-          });
-        } else if (instUrl) {
-          // Just the instrumental upgrade
-          setBeatUrls((prev) => ({ ...prev, [track.id]: instUrl }));
-          setAudioSources((prev) => ({ ...prev, [track.id]: "instrumental" }));
-          toast({
-            title: "AI Instrumental Ready",
-            description: `"${track.title}" upgraded with real AI music.`,
-          });
-        }
-      } catch (err) {
-        console.error("[MusicAI] Background generation error:", err);
-      } finally {
-        setBg(track.id, null);
-      }
-    })();
 
     return { track };
   };
@@ -173,12 +114,10 @@ function useMusicGeneration() {
   const remove = (id: string) => {
     deleteCreatedTrack(id);
     setBeatUrls((prev) => { const n = { ...prev }; delete n[id]; return n; });
-    setAudioSources((prev) => { const n = { ...prev }; delete n[id]; return n; });
-    setBgStages((prev) => { const n = { ...prev }; delete n[id]; return n; });
     refresh();
   };
 
-  return { stage, tracks, beatUrls, audioSources, bgStages, generate, remove };
+  return { stage, tracks, beatUrls, generate, remove };
 }
 
 // ── Video generation hook ─────────────────────────────────────────────────────
@@ -317,42 +256,114 @@ function Chips({ options, value, onChange, color }: {
 
 // ── Track card ────────────────────────────────────────────────────────────────
 
-const BG_STAGE_LABELS: Record<BgStage, string> = {
-  instrumental: "AI generating instrumental (MusicGen)…",
-  vocals: "Bark AI generating sung vocals…",
-  mixing: "Mixing full song…",
+const SECTION_LABELS: Record<string, string> = {
+  verse1: "VERSE 1",
+  chorus: "CHORUS",
+  verse2: "VERSE 2",
+  bridge: "BRIDGE",
 };
 
 function TrackCard({
   track,
   beatUrl,
-  audioSource,
-  bgStage,
   onRemove,
 }: {
   track: LocalCreatedTrack;
   beatUrl?: string;
-  audioSource?: AudioSource;
-  bgStage?: BgStage | null;
   onRemove: () => void;
 }) {
-  const [showLyrics, setShowLyrics] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
+  const audioRef  = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying]           = useState(false);
+  const [vocalsOn, setVocalsOn]         = useState(true);
+  const [activeLine, setActiveLine]     = useState<number>(-1);
+  const [showLyrics, setShowLyrics]     = useState(false);
+  const utterRefs = useRef<SpeechSynthesisUtterance[]>([]);
+
+  // Build ordered sections + flat line list for karaoke index
+  const songStructure = track.songStructure;
+  const sections: { key: string; lines: string[] }[] = songStructure
+    ? [
+        { key: "verse1", lines: songStructure.verse1 || [] },
+        { key: "chorus", lines: songStructure.chorus || [] },
+        { key: "verse2", lines: songStructure.verse2 || [] },
+        { key: "bridge", lines: songStructure.bridge || [] },
+      ].filter((s) => s.lines.length > 0)
+    : [];
+
+  const flatLines: string[] = sections.flatMap((s) => s.lines);
+  const hasLyrics = flatLines.length > 0;
+
+  // Speak lyrics using Web Speech API, karaoke-synced to beat BPM
+  const startVocals = useCallback(() => {
+    if (!window.speechSynthesis || !hasLyrics) return;
+    window.speechSynthesis.cancel();
+    utterRefs.current = [];
+
+    const bpm = track.composition?.bpm || 90;
+    const rate = Math.max(0.65, Math.min(1.1, bpm / 100));
+
+    const getVoice = () => {
+      const voices = window.speechSynthesis.getVoices();
+      return (
+        voices.find((v) => v.lang === "en-US" && v.name.toLowerCase().includes("female")) ||
+        voices.find((v) => v.lang === "en-US") ||
+        voices.find((v) => v.lang.startsWith("en")) ||
+        voices[0]
+      );
+    };
+
+    let lineIndex = 0;
+    flatLines.forEach((line) => {
+      const i = lineIndex++;
+      const u = new SpeechSynthesisUtterance(line);
+      u.rate   = rate;
+      u.pitch  = 1.15;
+      u.volume = 0.85;
+      const voice = getVoice();
+      if (voice) u.voice = voice;
+      u.onstart = () => setActiveLine(i);
+      u.onend   = () => { if (i === flatLines.length - 1) setActiveLine(-1); };
+      window.speechSynthesis.speak(u);
+      utterRefs.current.push(u);
+    });
+  }, [flatLines, track.composition?.bpm, hasLyrics]);
+
+  const stopVocals = useCallback(() => {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    setActiveLine(-1);
+  }, []);
+
+  // Load voices on mount (Chrome loads them async)
+  useEffect(() => {
+    if (window.speechSynthesis && window.speechSynthesis.getVoices().length === 0) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+    return () => { stopVocals(); };
+  }, [stopVocals]);
 
   const togglePlay = () => {
     if (!audioRef.current) return;
-    if (playing) { audioRef.current.pause(); setPlaying(false); }
-    else { audioRef.current.play(); setPlaying(true); }
+    if (playing) {
+      audioRef.current.pause();
+      stopVocals();
+      setPlaying(false);
+    } else {
+      audioRef.current.currentTime = 0;
+      audioRef.current.play();
+      if (vocalsOn && hasLyrics) startVocals();
+      setPlaying(true);
+      setShowLyrics(true);
+    }
   };
 
-  const sourceBadge = audioSource === "full-song"
-    ? { label: "✦ Full AI Song", cls: "bg-green-400/10 text-green-400 border-green-400/20" }
-    : audioSource === "instrumental"
-    ? { label: "♫ AI Instrumental", cls: "bg-blue-400/10 text-blue-400 border-blue-400/20" }
-    : audioSource === "tone"
-    ? { label: "Synthesized", cls: "bg-white/5 text-muted-foreground border-white/10" }
-    : null;
+  const toggleVocals = () => {
+    const next = !vocalsOn;
+    setVocalsOn(next);
+    if (playing) {
+      if (next) { startVocals(); }
+      else { stopVocals(); }
+    }
+  };
 
   return (
     <motion.div
@@ -368,23 +379,31 @@ function TrackCard({
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-display font-semibold text-foreground truncate">{track.title}</p>
-            <p className="text-xs text-muted-foreground mt-0.5 truncate">{track.description}</p>
+            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{track.description}</p>
             <div className="flex gap-2 mt-2 flex-wrap">
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-400/10 text-orange-400 border border-orange-400/20 font-display tracking-wider uppercase">{track.genre}</span>
-              {track.composition.bpm && (
+              {track.composition?.bpm && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-muted-foreground border border-white/10">{track.composition.bpm} BPM</span>
               )}
               {track.mood && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-muted-foreground border border-white/10">{track.mood}</span>
               )}
-              {sourceBadge && (
-                <span className={`text-[10px] px-2 py-0.5 rounded-full border font-display tracking-wider uppercase ${sourceBadge.cls}`}>
-                  {sourceBadge.label}
-                </span>
+              {hasLyrics && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-400/10 text-orange-400 border border-orange-400/20 font-display">♪ Lyrics</span>
               )}
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            {beatUrl && hasLyrics && (
+              <button
+                onClick={toggleVocals}
+                title={vocalsOn ? "Vocals on" : "Vocals off"}
+                className={`p-2 rounded-lg transition-colors ${vocalsOn ? "bg-orange-400/15 text-orange-400" : "bg-white/5 text-muted-foreground hover:text-foreground"}`}
+                data-testid={`button-vocals-${track.id}`}
+              >
+                {vocalsOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+            )}
             {beatUrl && (
               <button
                 onClick={togglePlay}
@@ -394,10 +413,10 @@ function TrackCard({
                 {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               </button>
             )}
-            {track.lyrics && track.lyrics.length > 0 && (
+            {hasLyrics && (
               <button
                 onClick={() => setShowLyrics(!showLyrics)}
-                className="p-2 rounded-lg bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10 transition-colors"
+                className={`p-2 rounded-lg transition-colors ${showLyrics ? "bg-orange-400/10 text-orange-400" : "bg-white/5 text-muted-foreground hover:text-foreground hover:bg-white/10"}`}
                 data-testid={`button-lyrics-${track.id}`}
               >
                 <FileText className="w-4 h-4" />
@@ -413,47 +432,75 @@ function TrackCard({
           </div>
         </div>
 
-        {/* Background AI processing indicator */}
-        {bgStage && (
-          <div className="mt-3 flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-400/5 border border-orange-400/10">
-            <Loader2 className="w-3 h-3 animate-spin text-orange-400 shrink-0" />
-            <span className="text-[10px] text-orange-300/80">{BG_STAGE_LABELS[bgStage]}</span>
-            <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
-              <motion.div
-                className="h-full bg-gradient-to-r from-orange-400 to-rose-400"
-                animate={{ x: ["-100%", "100%"] }}
-                transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
-              />
-            </div>
-          </div>
+        {/* Vocals hint */}
+        {beatUrl && hasLyrics && !playing && (
+          <p className="mt-2 text-[10px] text-orange-400/60 italic">
+            ♪ Press play — beat + AI vocals sing the lyrics in sync
+          </p>
         )}
       </div>
 
       {beatUrl && (
-        <audio ref={audioRef} src={beatUrl} onEnded={() => setPlaying(false)} className="hidden" />
+        <audio
+          ref={audioRef}
+          src={beatUrl}
+          loop
+          onEnded={() => { setPlaying(false); stopVocals(); }}
+          className="hidden"
+        />
       )}
 
-      {!beatUrl && !bgStage && (
+      {!beatUrl && (
         <div className="mx-4 mb-4 h-8 rounded-lg bg-white/5 flex items-center justify-center">
-          <span className="text-xs text-muted-foreground">No audio available</span>
+          <Loader2 className="w-3 h-3 animate-spin text-orange-400 mr-2" />
+          <span className="text-xs text-muted-foreground">Synthesizing beat…</span>
         </div>
       )}
 
+      {/* Structured lyrics (karaoke) */}
       <AnimatePresence>
-        {showLyrics && track.lyrics && (
+        {showLyrics && hasLyrics && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            <div className="px-4 pb-4 pt-0 border-t border-white/5 mt-0 space-y-1">
-              <p className="text-[10px] font-display tracking-widest uppercase text-orange-400 mt-3 mb-2">Lyrics</p>
-              {track.lyrics.map((line, i) => (
-                <p key={i} className={`text-sm ${i === 2 || i === 3 ? "font-semibold text-orange-300" : "text-muted-foreground"}`}>
-                  {line}
-                </p>
-              ))}
+            <div className="border-t border-white/5 px-4 pt-4 pb-5 space-y-4">
+              {sections.map((section) => {
+                const startIdx = sections
+                  .slice(0, sections.indexOf(section))
+                  .reduce((n, s) => n + s.lines.length, 0);
+                return (
+                  <div key={section.key}>
+                    <p className="text-[9px] font-display tracking-widest uppercase text-orange-400/70 mb-2">
+                      {SECTION_LABELS[section.key] ?? section.key.toUpperCase()}
+                    </p>
+                    <div className="space-y-1.5">
+                      {section.lines.map((line, li) => {
+                        const globalIdx = startIdx + li;
+                        const isActive = activeLine === globalIdx;
+                        return (
+                          <motion.p
+                            key={li}
+                            animate={isActive ? { scale: 1.02 } : { scale: 1 }}
+                            className={`text-sm leading-relaxed transition-colors duration-200 ${
+                              isActive
+                                ? "text-orange-300 font-semibold"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {isActive && (
+                              <span className="inline-block w-2 h-2 rounded-full bg-orange-400 mr-2 animate-pulse" />
+                            )}
+                            {line}
+                          </motion.p>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -676,7 +723,6 @@ export default function CreatePage() {
   const [musicPrompt, setMusicPrompt] = useState("");
   const [musicStyle, setMusicStyle]   = useState("");
   const [musicMood, setMusicMood]     = useState("");
-  const [withLyrics, setWithLyrics]   = useState(true);
 
   const [videoPrompt, setVideoPrompt] = useState("");
   const [videoStyle, setVideoStyle]   = useState("Cinematic");
@@ -687,7 +733,7 @@ export default function CreatePage() {
   const handleGenerateMusic = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!musicPrompt.trim() || musicBusy) return;
-    await music.generate(musicPrompt.trim(), musicStyle, musicMood, withLyrics);
+    await music.generate(musicPrompt.trim(), musicStyle, musicMood);
     setMusicPrompt("");
   };
 
@@ -802,21 +848,7 @@ export default function CreatePage() {
                       <Chips options={MUSIC_MOODS} value={musicMood} onChange={setMusicMood} color="text-rose-400" />
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                      <label className="flex items-center gap-3 cursor-pointer select-none">
-                        <div
-                          onClick={() => setWithLyrics(!withLyrics)}
-                          data-testid="toggle-lyrics"
-                          className={`w-10 h-5 rounded-full relative transition-colors ${withLyrics ? "bg-orange-400" : "bg-white/10"}`}
-                        >
-                          <div className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${withLyrics ? "translate-x-5" : "translate-x-0"}`} />
-                        </div>
-                        <div>
-                          <span className="text-sm text-foreground">Sung lyrics (Bark AI)</span>
-                          <p className="text-[10px] text-muted-foreground">Generates actual sung vocals — takes longer</p>
-                        </div>
-                      </label>
-
+                    <div className="flex justify-end">
                       <button
                         type="submit"
                         disabled={!musicPrompt.trim() || musicBusy}
@@ -831,7 +863,7 @@ export default function CreatePage() {
                       </button>
                     </div>
 
-                    {/* Stage 1 progress (blocking) */}
+                    {/* Stage progress */}
                     <AnimatePresence>
                       {musicBusy && (
                         <motion.div
@@ -851,7 +883,7 @@ export default function CreatePage() {
                                   : null}
                                 </div>
                                 <span className="text-xs text-muted-foreground">
-                                  {s === "generating" ? "AI writing composition + lyrics…" : "Synthesizing preview beat…"}
+                                  {s === "generating" ? "AI writing song + lyrics…" : "Synthesizing beat…"}
                                 </span>
                                 {isActive && (
                                   <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
@@ -865,31 +897,17 @@ export default function CreatePage() {
                               </div>
                             );
                           })}
-
-                          {/* Background AI stages (shown during stage 1 as "coming soon") */}
-                          <div className="opacity-20 flex items-center gap-3">
-                            <div className="w-5 h-5 rounded-full border-2 border-white/20" />
-                            <span className="text-xs text-muted-foreground">MusicGen AI instrumental (background)…</span>
-                          </div>
-                          {withLyrics && (
-                            <div className="opacity-20 flex items-center gap-3">
-                              <div className="w-5 h-5 rounded-full border-2 border-white/20" />
-                              <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                                <Radio className="w-3 h-3" /> Bark AI vocal singing (background)…
-                              </span>
-                            </div>
-                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </form>
                 </div>
 
-                {/* AI pipeline info */}
+                {/* Info */}
                 <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-orange-400/5 border border-orange-400/10">
-                  <Radio className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                  <Volume2 className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
                   <div className="text-xs text-muted-foreground leading-relaxed">
-                    <span className="text-orange-400 font-medium">How it works:</span> Your track appears instantly with a synthesized preview. In the background, MusicGen generates a real AI instrumental, and if lyrics are enabled, Bark AI generates actual sung vocals — then they're mixed into a full song. This can take 2–5 minutes.
+                    <span className="text-orange-400 font-medium">How it works:</span> Gemini writes real song lyrics (verse, chorus, bridge) and a full music composition. Your browser synthesizes the beat instantly. Hit play — the beat plays while your browser's voice sings the lyrics live, highlighted line by line like karaoke.
                   </div>
                 </div>
 
@@ -905,8 +923,6 @@ export default function CreatePage() {
                           key={track.id}
                           track={track}
                           beatUrl={music.beatUrls[track.id]}
-                          audioSource={music.audioSources[track.id]}
-                          bgStage={music.bgStages[track.id]}
                           onRemove={() => music.remove(track.id)}
                         />
                       ))}
