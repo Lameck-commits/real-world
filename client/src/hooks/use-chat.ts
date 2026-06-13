@@ -62,8 +62,7 @@ export function useChatStream(conversationId: string | null, onUpdate: () => voi
   const [streamedContent, setStreamedContent] = useState("");
   const { toast } = useToast();
 
-  // Buffer of characters waiting to be dripped onto screen
-  const pendingRef = useRef("");
+  const pendingRef   = useRef("");
   const dripTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fullResponseRef = useRef("");
 
@@ -75,7 +74,7 @@ export function useChatStream(conversationId: string | null, onUpdate: () => voi
   }, []);
 
   const startDrip = useCallback(() => {
-    if (dripTimerRef.current) return; // already running
+    if (dripTimerRef.current) return;
     dripTimerRef.current = setInterval(() => {
       if (pendingRef.current.length === 0) return;
       const slice = pendingRef.current.slice(0, DRIP_CHARS);
@@ -92,11 +91,9 @@ export function useChatStream(conversationId: string | null, onUpdate: () => voi
     pendingRef.current = "";
     fullResponseRef.current = "";
 
-    // Save user message
     addMessage(conversationId, "user", content);
     onUpdate();
 
-    // Start the drip ticker
     startDrip();
 
     try {
@@ -112,39 +109,70 @@ export function useChatStream(conversationId: string | null, onUpdate: () => voi
         body: JSON.stringify({ messages }),
       });
 
-      if (!res.ok) throw new Error("Failed to get AI response");
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
 
-      const reader = res.body?.getReader();
+      // ── Robust SSE reading ────────────────────────────────────────────────
+      // Network chunks on mobile are variable-sized; a single SSE "data: ...\n\n"
+      // event can be split across multiple reads. We buffer raw bytes and only
+      // process complete events (terminated by the double-newline boundary).
+      const reader  = res.body?.getReader();
       const decoder = new TextDecoder();
-      if (!reader) throw new Error("No stream available");
 
+      if (!reader) throw new Error("Streaming not supported on this browser");
+
+      let rawBuffer  = "";   // accumulates bytes across reads
       let streamDone = false;
 
       while (!streamDone) {
         const { done, value } = await reader.read();
         if (done) break;
 
-        const raw = decoder.decode(value, { stream: true });
+        rawBuffer += decoder.decode(value, { stream: true });
 
-        // SSE events are separated by \n\n
-        for (const line of raw.split("\n\n")) {
-          if (!line.startsWith("data: ")) continue;
+        // Split on the SSE event boundary (\n\n).
+        // The last element may be an incomplete event — keep it in the buffer.
+        const parts = rawBuffer.split("\n\n");
+        rawBuffer = parts.pop() ?? "";   // save the trailing incomplete piece
+
+        for (const event of parts) {
+          // An SSE event can have multiple lines; find the data line.
+          const dataLine = event.split("\n").find((l) => l.startsWith("data: "));
+          if (!dataLine) continue;
+
           try {
-            const data = JSON.parse(line.slice(6));
+            const data = JSON.parse(dataLine.slice(6));
             if (data.error) throw new Error(data.error);
             if (data.done) { streamDone = true; break; }
             if (data.content) {
               fullResponseRef.current += data.content;
-              pendingRef.current += data.content;
+              pendingRef.current      += data.content;
             }
           } catch (e: any) {
-            // Ignore JSON parse errors on partial lines
-            if (e.message !== "Stream failed") console.warn("SSE parse:", e);
+            if (e.message && e.message !== "Stream failed") {
+              console.warn("[chat] SSE parse:", e.message);
+            }
           }
         }
       }
 
-      // Wait for drip to empty out the remaining buffer before finishing
+      // Flush any remaining bytes in the TextDecoder
+      const tail = decoder.decode(undefined, { stream: false });
+      if (tail) {
+        rawBuffer += tail;
+        for (const event of rawBuffer.split("\n\n")) {
+          const dataLine = event.split("\n").find((l) => l.startsWith("data: "));
+          if (!dataLine) continue;
+          try {
+            const data = JSON.parse(dataLine.slice(6));
+            if (data.content) {
+              fullResponseRef.current += data.content;
+              pendingRef.current      += data.content;
+            }
+          } catch { /* ignore */ }
+        }
+      }
+
+      // Wait for the drip buffer to empty before finishing
       await new Promise<void>((resolve) => {
         const check = setInterval(() => {
           if (pendingRef.current.length === 0) {
@@ -156,12 +184,15 @@ export function useChatStream(conversationId: string | null, onUpdate: () => voi
 
       stopDrip();
 
-      // Save full assistant message
       addMessage(conversationId, "assistant", fullResponseRef.current);
       onUpdate();
     } catch (error: any) {
       stopDrip();
-      toast({ title: "Stream Error", description: error.message, variant: "destructive" });
+      toast({
+        title: "Couldn't get a response",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsStreaming(false);
       setStreamedContent("");
@@ -169,7 +200,6 @@ export function useChatStream(conversationId: string | null, onUpdate: () => voi
     }
   };
 
-  // Cleanup on unmount
   useEffect(() => () => stopDrip(), [stopDrip]);
 
   return { sendMessage, isStreaming, streamedContent };
