@@ -952,10 +952,10 @@ export default function CreatePage() {
                   <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-violet-500 via-purple-400 to-transparent" />
 
                   <h2 className="font-display tracking-widest uppercase text-sm text-violet-400 flex items-center gap-2 mb-1">
-                    <Camera className="w-4 h-4" /> Describe Your Video
+                    <Camera className="w-4 h-4" /> Create AI Video
                   </h2>
                   <p className="text-xs text-muted-foreground mb-4 md:mb-5">
-                    AI generates a cinematic storyboard with scenes, camera angles, and visual direction.
+                    Gemini writes a cinematic storyboard, then AI generates each scene as a real image. Your browser assembles them into a playable video with Ken Burns motion effects.
                   </p>
 
                   <form onSubmit={handleGenerateVideo} className="flex flex-col gap-4 md:gap-5">
@@ -995,19 +995,25 @@ export default function CreatePage() {
                           initial={{ opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: "auto" }}
                           exit={{ opacity: 0, height: 0 }}
-                          className="overflow-hidden"
+                          className="overflow-hidden space-y-2"
                         >
-                          <div className="flex items-center gap-3">
-                            <Loader2 className="w-4 h-4 text-violet-400 animate-spin shrink-0" />
-                            <span className="text-xs text-muted-foreground">AI is writing your storyboard…</span>
-                            <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
-                              <motion.div
-                                className="h-full bg-gradient-to-r from-violet-500 to-purple-400"
-                                animate={{ x: ["-100%", "100%"] }}
-                                transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
-                              />
+                          {([
+                            { label: "AI writing storyboard + scenes…" },
+                          ] as const).map(({ label }, i) => (
+                            <div key={i} className="flex items-center gap-3">
+                              <div className="w-5 h-5 rounded-full border-2 border-violet-400 flex items-center justify-center shrink-0">
+                                <Loader2 className="w-2.5 h-2.5 text-violet-400 animate-spin" />
+                              </div>
+                              <span className="text-xs text-muted-foreground">{label}</span>
+                              <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
+                                <motion.div
+                                  className="h-full bg-gradient-to-r from-violet-500 to-purple-400"
+                                  animate={{ x: ["-100%", "100%"] }}
+                                  transition={{ repeat: Infinity, duration: 1.4, ease: "linear" }}
+                                />
+                              </div>
                             </div>
-                          </div>
+                          ))}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -1017,7 +1023,7 @@ export default function CreatePage() {
                 {video.storyboards.length > 0 && (
                   <div>
                     <h3 className="font-display tracking-widest uppercase text-xs text-muted-foreground mb-3 flex items-center gap-2">
-                      <Video className="w-3.5 h-3.5" /> Generated Storyboards ({video.storyboards.length})
+                      <Video className="w-3.5 h-3.5" /> AI Videos ({video.storyboards.length})
                     </h3>
                     <div className="space-y-3">
                       {video.storyboards.map((board) => (
@@ -1034,10 +1040,20 @@ export default function CreatePage() {
                   </div>
                 )}
 
+                {/* How it works */}
                 {video.storyboards.length === 0 && !videoBusy && (
-                  <div className="text-center py-12 md:py-16 text-muted-foreground">
+                  <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-violet-400/5 border border-violet-400/10">
+                    <Video className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+                    <div className="text-xs text-muted-foreground leading-relaxed">
+                      <span className="text-violet-400 font-medium">How it works:</span> Gemini writes a full cinematic storyboard (6–8 scenes with camera angles + lighting). Then AI generates a real image for each scene. Finally your browser assembles them into a playable WebM video with smooth Ken Burns pan/zoom motion between scenes.
+                    </div>
+                  </div>
+                )}
+
+                {video.storyboards.length === 0 && !videoBusy && (
+                  <div className="text-center py-8 text-muted-foreground">
                     <Video className="w-12 h-12 mx-auto mb-3 opacity-10" />
-                    <p className="font-display tracking-widest uppercase text-xs">Describe a video above to generate a storyboard</p>
+                    <p className="font-display tracking-widest uppercase text-xs">Describe your video above to get started</p>
                   </div>
                 )}
               </motion.div>
