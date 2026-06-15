@@ -240,7 +240,7 @@ If someone asks who you are, what your name is, or what you do, answer clearly: 
       res.setHeader("Connection", "keep-alive");
 
       const stream = await ai.models.generateContentStream({
-        model: "gemini-2.0-flash",
+        model: "gemini-2.5-flash",
         contents: chatMessages,
         config: {
           maxOutputTokens: 8192,
