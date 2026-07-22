@@ -7,8 +7,8 @@ export default function StartupScreen({ onComplete }: { onComplete: () => void }
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsFinishing(true);
-      setTimeout(onComplete, 500); // Wait for fade out
-    }, 3500); // 3s for filling + 0.5s buffer
+      setTimeout(onComplete, 500);
+    }, 3500);
 
     return () => clearTimeout(timer);
   }, [onComplete]);
@@ -28,18 +28,18 @@ export default function StartupScreen({ onComplete }: { onComplete: () => void }
             transition={{ duration: 0.8, ease: "easeOut" }}
             className="mb-12"
           >
-            <img 
-              src="/logo.png" 
-              alt="Wempsy AI" 
+            <img
+              src="/logo.png"
+              alt="Wempsy AI"
               className="w-32 h-32 rounded-3xl shadow-[0_0_50px_rgba(59,130,246,0.3)]"
             />
           </motion.div>
 
           <div className="w-64 h-[5px] bg-white/10 rounded-full overflow-hidden relative">
-            {/* White base line (already handled by parent bg but making it explicit) */}
+
             <div className="absolute inset-0 bg-white/20" />
-            
-            {/* Blue swipe fill */}
+
+
             <motion.div
               initial={{ x: "-100%" }}
               animate={{ x: "0%" }}
@@ -47,7 +47,7 @@ export default function StartupScreen({ onComplete }: { onComplete: () => void }
               className="absolute inset-0 bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.8)]"
             />
           </div>
-          
+
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
