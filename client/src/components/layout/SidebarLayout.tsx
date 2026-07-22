@@ -8,10 +8,10 @@ import { ReactNode, useState, createContext, useContext, useEffect } from "react
 import { useAuth } from "@/contexts/AuthContext";
 
 const navItems = [
-  { id: "chat",   icon: MessageSquare, label: "General AI",  path: "/chat",   color: "text-primary" },
-  { id: "film",   icon: Film,          label: "Film Studio", path: "/film",   color: "text-secondary" },
-  { id: "music",  icon: Music,         label: "Music Lab",   path: "/music",  color: "text-accent" },
-  { id: "create", icon: Sparkles,      label: "Create",      path: "/create", color: "text-orange-400" },
+  { id: "chat", icon: MessageSquare, label: "General AI", path: "/chat", color: "text-primary" },
+  { id: "film", icon: Film, label: "Film Studio", path: "/film", color: "text-secondary" },
+  { id: "music", icon: Music, label: "Music Lab", path: "/music", color: "text-accent" },
+  { id: "create", icon: Sparkles, label: "Create", path: "/create", color: "text-orange-400" },
 ];
 
 type ThemeColor = "cyan" | "purple" | "blue" | "green" | "red";
@@ -32,11 +32,11 @@ export const useSidebar = () => {
 };
 
 const themeColors: Record<ThemeColor, { primary: string; ring: string }> = {
-  cyan:   { primary: "190 90% 50%", ring: "190 90% 50%" },
+  cyan: { primary: "190 90% 50%", ring: "190 90% 50%" },
   purple: { primary: "280 85% 60%", ring: "280 85% 60%" },
-  blue:   { primary: "220 90% 55%", ring: "220 90% 55%" },
-  green:  { primary: "142 70% 45%", ring: "142 70% 45%" },
-  red:    { primary: "0 84% 60%",   ring: "0 84% 60%"   },
+  blue: { primary: "220 90% 55%", ring: "220 90% 55%" },
+  green: { primary: "142 70% 45%", ring: "142 70% 45%" },
+  red: { primary: "0 84% 60%", ring: "0 84% 60%" },
 };
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
@@ -72,12 +72,34 @@ export function SidebarLayout({
   const [showSettings, setShowSettings] = useState(false);
   const [showMeSheet, setShowMeSheet] = useState(false);
   const { user, logout } = useAuth();
+  // billing hook
+  const billing = (user && require) ? null : null;
+  // lazy import to avoid SSR issues
+  const [balance, setBalance] = useState<number | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      if (!user) return setBalance(null);
+      try {
+        const res = await fetch('/api/user/credits', { credentials: 'include' });
+        if (res.ok) {
+          const j = await res.json();
+          if (mounted) setBalance(j.credits ?? 0);
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+    load();
+    return () => { mounted = false; };
+  }, [user]);
 
   const handleLogout = async () => {
     await logout();
     setIsCollapsed(true);
     setShowMeSheet(false);
-    window.location.href = "/auth";
+    navigate("/auth");
   };
 
   // Derive the active section label for mobile sidebar header
@@ -191,9 +213,8 @@ export function SidebarLayout({
                       <motion.div
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
-                        className={`relative w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer transition-all overflow-hidden ${
-                          isActive ? "bg-white/5" : "hover:bg-white/5"
-                        }`}
+                        className={`relative w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer transition-all overflow-hidden ${isActive ? "bg-white/5" : "hover:bg-white/5"
+                          }`}
                       >
                         {isActive && (
                           <motion.div
@@ -203,9 +224,8 @@ export function SidebarLayout({
                           />
                         )}
                         <Icon
-                          className={`w-5 h-5 relative z-10 shrink-0 ${
-                            isActive ? item.color : "text-muted-foreground group-hover:text-foreground transition-colors"
-                          }`}
+                          className={`w-5 h-5 relative z-10 shrink-0 ${isActive ? item.color : "text-muted-foreground group-hover:text-foreground transition-colors"
+                            }`}
                         />
                         <span className="font-medium relative z-10 truncate text-foreground">
                           {item.label}
@@ -241,11 +261,10 @@ export function SidebarLayout({
                           <button
                             key={color}
                             onClick={() => setThemeColor(color)}
-                            className={`w-6 h-6 rounded-full transition-all border-2 ${
-                              themeColor === color
-                                ? "border-white scale-110 shadow-lg"
-                                : "border-transparent opacity-60 hover:opacity-100"
-                            }`}
+                            className={`w-6 h-6 rounded-full transition-all border-2 ${themeColor === color
+                              ? "border-white scale-110 shadow-lg"
+                              : "border-transparent opacity-60 hover:opacity-100"
+                              }`}
                             style={{
                               backgroundColor: `hsl(${themeColors[color].primary.replace(/ /g, ",")})`,
                             }}
@@ -260,23 +279,34 @@ export function SidebarLayout({
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setShowSettings(!showSettings)}
-                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer transition-all group border border-transparent ${
-                    showSettings ? "bg-white/5 border-white/10" : "hover:bg-white/5 hover:border-white/5"
-                  }`}
+                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer transition-all group border border-transparent ${showSettings ? "bg-white/5 border-white/10" : "hover:bg-white/5 hover:border-white/5"
+                    }`}
                 >
                   <Settings
-                    className={`w-5 h-5 transition-colors ${
-                      showSettings ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-                    }`}
+                    className={`w-5 h-5 transition-colors ${showSettings ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                      }`}
                   />
                   <span
-                    className={`font-medium transition-colors ${
-                      showSettings ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"
-                    }`}
+                    className={`font-medium transition-colors ${showSettings ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"
+                      }`}
                   >
                     Settings
                   </span>
                 </motion.div>
+
+                {!user && (
+                  <button
+                    onClick={() => {
+                      navigate("/auth");
+                      setIsCollapsed(true);
+                    }}
+                    data-testid="button-login-guest"
+                    className="w-full flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors font-medium"
+                  >
+                    <User className="w-4 h-4" />
+                    Log In / Sign Up
+                  </button>
+                )}
 
                 {user && (
                   <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/3 border border-white/5">
@@ -286,6 +316,7 @@ export function SidebarLayout({
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-foreground truncate">{user.fullName}</p>
                       <p className="text-[10px] text-muted-foreground truncate">{user.email}</p>
+                      <p className="text-[10px] text-muted-foreground truncate mt-1">Balance: <span className="font-mono">{balance !== null ? balance : '—'}</span> credits</p>
                     </div>
                     <button
                       onClick={handleLogout}
@@ -294,6 +325,59 @@ export function SidebarLayout({
                       className="p-1.5 rounded-md hover:bg-destructive/10 hover:text-destructive text-muted-foreground transition-colors shrink-0"
                     >
                       <LogOut className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={async () => {
+                        // quick top-up: ask for credits and call purchase (dev)
+                        const qty = prompt('Enter credits to purchase (e.g. 50)');
+                        if (!qty) return;
+                        const credits = Number(qty);
+                        if (Number.isNaN(credits) || credits <= 0) return alert('Invalid amount');
+                        try {
+                          const res = await fetch('/api/user/purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: 'topup', amount: 0, credits, verificationToken: 'dev' }), credentials: 'include' });
+                          if (!res.ok) throw new Error('Purchase failed');
+                          const j = await res.json();
+                          setBalance(j.credits ?? null);
+                          alert('Purchase successful');
+                        } catch (err) {
+                          alert('Purchase failed');
+                        }
+                      }}
+                      className="ml-2 p-1.5 rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors shrink-0"
+                      title="Add credits"
+                    >
+                      +
+                    </button>
+
+                    <button
+                      onClick={async () => {
+                        // Stripe checkout: prompt for credits and amount (e.g. 50:4.99)
+                        const input = prompt('Enter credits and price (format credits:amount), e.g. 50:4.99');
+                        if (!input) return;
+                        const parts = input.split(':');
+                        if (parts.length !== 2) return alert('Invalid format');
+                        const credits = Number(parts[0]);
+                        const amount = Number(parts[1]);
+                        if (Number.isNaN(credits) || Number.isNaN(amount) || credits <= 0 || amount <= 0) return alert('Invalid values');
+                        const amountCents = Math.round(amount * 100);
+                        try {
+                          const res = await fetch('/api/payments/create-session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credits, amountCents }), credentials: 'include' });
+                          if (!res.ok) throw new Error('Checkout creation failed');
+                          const j = await res.json();
+                          if (j.url) {
+                            window.location.href = j.url;
+                          } else {
+                            throw new Error('No session URL returned');
+                          }
+                        } catch (err) {
+                          console.error(err);
+                          alert('Failed to start checkout');
+                        }
+                      }}
+                      className="ml-2 p-1.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shrink-0"
+                      title="Buy with card"
+                    >
+                      Pay
                     </button>
                   </div>
                 )}
@@ -331,9 +415,8 @@ export function SidebarLayout({
                 whileTap={{ scale: 0.85 }}
                 onClick={() => handleMobileNav(item.path)}
                 data-testid={`mobile-nav-${item.id}`}
-                className={`flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-all ${
-                  isActive ? item.color : "text-muted-foreground"
-                }`}
+                className={`flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-all ${isActive ? item.color : "text-muted-foreground"
+                  }`}
               >
                 <div className={`relative p-1 rounded-lg ${isActive && !isCollapsed ? "bg-white/8" : isActive ? "bg-white/5" : ""}`}>
                   <Icon className="w-5 h-5" />
@@ -396,7 +479,7 @@ export function SidebarLayout({
               <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5" />
 
               {/* User info */}
-              {user && (
+              {user ? (
                 <div className="flex items-center gap-3 mb-5 p-3 rounded-xl bg-white/5 border border-white/10">
                   <div className="w-10 h-10 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
                     <User className="w-5 h-5 text-primary" />
@@ -405,6 +488,11 @@ export function SidebarLayout({
                     <p className="text-sm font-semibold text-foreground truncate">{user.fullName}</p>
                     <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                   </div>
+                </div>
+              ) : (
+                <div className="mb-5 p-4 rounded-2xl bg-white/5 border border-white/10 text-sm text-muted-foreground">
+                  <p className="mb-3 font-semibold text-foreground">Guest mode</p>
+                  <p>Explore the app and generate beats, scripts, and chat without signing in. Save your progress later by logging in.</p>
                 </div>
               )}
 
@@ -418,11 +506,10 @@ export function SidebarLayout({
                     <button
                       key={color}
                       onClick={() => setThemeColor(color)}
-                      className={`w-9 h-9 rounded-full transition-all border-2 ${
-                        themeColor === color
-                          ? "border-white scale-110 shadow-lg"
-                          : "border-transparent opacity-50 hover:opacity-100"
-                      }`}
+                      className={`w-9 h-9 rounded-full transition-all border-2 ${themeColor === color
+                        ? "border-white scale-110 shadow-lg"
+                        : "border-transparent opacity-50 hover:opacity-100"
+                        }`}
                       style={{
                         backgroundColor: `hsl(${themeColors[color].primary.replace(/ /g, ",")})`,
                       }}

@@ -1,8 +1,6 @@
 import type { Express, Request, Response } from "express";
 import bcrypt from "bcryptjs";
-import { db } from "./db";
-import { users } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { storage } from "./storage";
 import { signToken, setAuthCookie, clearAuthCookie, requireAuth } from "./auth";
 import { registerSchema, loginSchema } from "@shared/schema";
 import { z } from "zod";
@@ -20,19 +18,19 @@ export function registerAuthRoutes(app: Express): void {
     try {
       const data = registerSchema.parse(req.body);
 
-      const existing = await db.select().from(users).where(eq(users.email, data.email)).limit(1);
-      if (existing.length > 0) {
+      const existing = await storage.getUserByEmail(data.email);
+      if (existing) {
         return res.status(409).json({ error: "An account with this email already exists." });
       }
 
       const passwordHash = await bcrypt.hash(data.password, 12);
 
-      const [user] = await db.insert(users).values({
+      const user = await storage.createUser({
         fullName: data.fullName,
         email: data.email,
         passwordHash,
         provider: "local",
-      }).returning();
+      });
 
       const token = signToken({ userId: user.id, email: user.email, fullName: user.fullName });
       setAuthCookie(res, token);
@@ -52,7 +50,7 @@ export function registerAuthRoutes(app: Express): void {
     try {
       const data = loginSchema.parse(req.body);
 
-      const [user] = await db.select().from(users).where(eq(users.email, data.email)).limit(1);
+      const user = await storage.getUserByEmail(data.email);
       if (!user) {
         return res.status(401).json({ error: "Invalid email or password." });
       }

@@ -1,0 +1,22 @@
+{
+    "name": "Wempsy AI",
+    "short_name": "Wempsy",
+    "description": "Creative AI for music production, film writing, and storyboarding.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "theme_color": "#0f172a",
+    "background_color": "#0f172a",
+    "icons": [
+        {
+            "src": "/logo.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/logo.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}

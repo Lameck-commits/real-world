@@ -14,24 +14,6 @@ import MusicPage from "./pages/music";
 import CreatePage from "./pages/create";
 import AuthPage from "./pages/auth";
 
-function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
-  const { user, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Redirect to="/auth" />;
-  }
-
-  return <Component />;
-}
-
 function AuthRoute() {
   const { user, isLoading } = useAuth();
 
@@ -56,10 +38,10 @@ function Router() {
       <Route path="/" component={() => <Redirect to="/chat" />} />
       <Route path="/auth" component={AuthRoute} />
 
-      <Route path="/chat" component={() => <ProtectedRoute component={ChatPage} />} />
-      <Route path="/film" component={() => <ProtectedRoute component={FilmPage} />} />
-      <Route path="/music" component={() => <ProtectedRoute component={MusicPage} />} />
-      <Route path="/create" component={() => <ProtectedRoute component={CreatePage} />} />
+      <Route path="/chat" component={ChatPage} />
+      <Route path="/film" component={FilmPage} />
+      <Route path="/music" component={MusicPage} />
+      <Route path="/create" component={CreatePage} />
 
       <Route component={NotFound} />
     </Switch>

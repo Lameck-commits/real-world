@@ -1,9 +1,12 @@
+import dotenv from "dotenv";
 import express, { type Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
-import { registerRoutes } from "./routes";
 import { setupVite } from "./vite";
 import { createServer } from "http";
 import { serveStatic } from "./static";
+
+// Load environment early so other modules (imported dynamically) see it.
+dotenv.config();
 
 const app = express();
 app.use(express.json());
@@ -52,6 +55,8 @@ app.use((req, res, next) => {
 (async () => {
   const server = createServer(app);
 
+  // Import routes after dotenv has been applied so environment variables are available
+  const { registerRoutes } = await import("./routes");
   await registerRoutes(server, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
@@ -67,8 +72,9 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  const PORT = 5000;
-  server.listen(PORT, "0.0.0.0", () => {
-    log(`serving on port ${PORT}`);
+  const PORT = Number(process.env.PORT || 5000);
+  const HOST = process.env.HOST || "0.0.0.0";
+  server.listen(PORT, HOST, () => {
+    log(`serving on ${HOST}:${PORT}`);
   });
 })();

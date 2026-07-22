@@ -18,6 +18,31 @@ export const insertUserSchema = createInsertSchema(users).omit({ id: true, creat
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 
+// --- Billing: user credits and transactions ---
+export const userCredits = pgTable("user_credits", {
+  userId: integer("user_id").notNull().references(() => users.id).primaryKey(),
+  credits: integer("credits").notNull().default(0),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const transactions = pgTable("transactions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  type: text("type").notNull(), // purchase | deduction | restore
+  amount: integer("amount").notNull().default(0),
+  credits: integer("credits").notNull().default(0),
+  meta: text("meta"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertUserCreditsSchema = createInsertSchema(userCredits).omit({ updatedAt: true });
+export const insertTransactionSchema = createInsertSchema(transactions).omit({ id: true, createdAt: true });
+
+export type UserCredits = typeof userCredits.$inferSelect;
+export type InsertUserCredits = z.infer<typeof insertUserCreditsSchema>;
+export type Transaction = typeof transactions.$inferSelect;
+export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
+
 export const registerSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
   email: z.string().email("Invalid email address"),
